@@ -90,84 +90,8 @@
         </div>
       </div>
 
-      <!-- Desktop Navigation (4 Tabs) -->
-      <nav class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
-        <button type="button" data-tab="dashboard" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">總覽水位</button>
-        <button type="button" data-tab="add" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">記一筆</button>
-        <button type="button" data-tab="records" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">明細報表</button>
-        <button type="button" data-tab="settings" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">家庭設定</button>
-      </nav>
-
-      <!-- Display Currency Quick Toggle & Sync Button -->
-      <div class="flex items-center gap-2 shrink-0">
-        <button type="button" onclick="syncFromGoogleSheet(true)" id="manualSyncBtn" title="從 Google 試算表同步最新資料"
-          class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-tealdeep-50 hover:bg-tealdeep-100 text-tealdeep-700 text-xs font-semibold transition-all active:scale-95">
-          <svg id="syncBtnIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          <span class="hidden sm:inline">同步</span>
-        </button>
-        <div class="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-semibold">
-          <button onclick="setDisplayCurrency('EUR')" id="dispCurr-EUR" class="px-2.5 py-1 rounded-lg transition-all">EUR</button>
-          <button onclick="setDisplayCurrency('TWD')" id="dispCurr-TWD" class="px-2.5 py-1 rounded-lg transition-all">TWD</button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Content -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
-
-    <!-- ==================== TAB 1: DASHBOARD (總覽與水位) ==================== -->
-    <section id="tab-dashboard" class="tab-panel space-y-6">
-      <!-- Hero Total Asset Card -->
-      <div class="bg-gradient-to-br from-tealdeep-950 via-tealdeep-900 to-cyan-900 text-white rounded-3xl p-6 shadow-md relative overflow-hidden">
-        <div class="absolute -right-8 -top-8 w-36 h-36 bg-teal-400/10 rounded-full blur-2xl"></div>
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-medium uppercase tracking-wider text-teal-200">家庭總資產水位</span>
-          <span class="text-xs bg-white/10 px-2.5 py-1 rounded-full text-teal-100 tabular-nums" id="dashRateBadge">1 EUR = 34.5 TWD</span>
-        </div>
-        <div class="text-3xl sm:text-4xl font-bold tabular-nums tracking-tight" id="totalAssetPrimary">€ 0.00</div>
-        <div class="mt-2 text-sm text-teal-100/90 tabular-nums">
-          換算約 <strong class="text-white" id="totalAssetSecondary">NT$ 0</strong>
-        </div>
-
-        <!-- Dashboard Month Selector (2026/12 ~ 2028/12) -->
-        <div class="mt-5 pt-4 border-t border-white/15">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <span class="text-xs font-medium text-teal-200">檢視月份收支</span>
-            <div class="flex items-center gap-1 bg-white/10 rounded-xl p-1">
-              <button type="button" onclick="stepDashMonth(-1)" id="dashPrevMonthBtn" aria-label="上個月"
-                class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white/15 disabled:opacity-30 transition-colors text-white">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
-              </button>
-              <select id="dashMonthSelect"
-                class="bg-transparent text-white text-xs sm:text-sm font-semibold px-2 py-1 outline-none cursor-pointer tabular-nums [&>optgroup]:text-slate-900 [&>optgroup>option]:text-slate-900">
-              </select>
-              <button type="button" onclick="stepDashMonth(1)" id="dashNextMonthBtn" aria-label="下個月"
-                class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white/15 disabled:opacity-30 transition-colors text-white">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- Monthly Summary Strip inside Hero -->
-          <div class="grid grid-cols-3 gap-3 text-center sm:text-left">
-            <div>
-              <div class="text-[11px] text-teal-200/80 mb-0.5" id="dashMonthLabel">本月收入</div>
-              <div class="text-sm sm:text-base font-bold text-emerald-300 tabular-nums" id="dashMonthIncome">€ 0</div>
-            </div>
-            <div>
-              <div class="text-[11px] text-teal-200/80 mb-0.5">本月支出</div>
-              <div class="text-sm sm:text-base font-bold text-rose-300 tabular-nums" id="dashMonthExpense">€ 0</div>
-            </div>
-            <div>
-              <div class="text-[11px] text-teal-200/80 mb-0.5">本期盈虧 / 儲蓄</div>
-              <div class="text-sm sm:text-base font-bold text-white tabular-nums" id="dashMonthSavings">€ 0</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <!-- Upcoming Recurring Reminders Banner (扣款提醒通知橫幅) -->
+      <div id="recurringRemindersBanner" class="hidden space-y-2.5"></div>
 
       <!-- Two Subtotals & Quick Add -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -466,9 +390,12 @@
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-slate-900">每月固定收支（自動扣款／入帳）</h2>
-            <p class="text-xs text-slate-500 mt-1">設定每月固定日期的支出、收入或轉帳（如每月 5 號幼稚園學費）。到期開啟 App 時將自動入帳並更新資產水位，不會重複扣款。</p>
+            <p class="text-xs text-slate-500 mt-1">設定每月固定日期與扣款起迄期間（如 2026/12 ～ 2027/05 每月 5 號幼稚園學費）。到期開啟 App 將自動入帳、更新水位並顯示扣款提醒。</p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center flex-wrap gap-2 shrink-0">
+            <button type="button" id="enableNotifyBtn" onclick="requestBrowserNotificationPermission()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold rounded-xl transition-all">
+              🔔 開啟提醒通知
+            </button>
             <button type="button" onclick="processDueRecurringRules(true)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-all">
               立即檢查入帳
             </button>
@@ -657,26 +584,44 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div id="recFromAccGroup" class="sm:col-span-2">
-            <label id="recFromAccLabel" class="block text-xs font-semibold text-slate-600 mb-1">扣款帳戶</label>
-            <select id="recAccount" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none"></select>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">扣款開始月份</label>
+            <select id="recStartMonth" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none tabular-nums"></select>
           </div>
-          <div id="recToAccGroup" class="hidden">
-            <label class="block text-xs font-semibold text-slate-600 mb-1">轉入帳戶</label>
-            <select id="recToAccount" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none"></select>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">扣款結束月份</label>
+            <select id="recEndMonth" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none tabular-nums"></select>
           </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">首次開始月份</label>
-          <select id="recStartMonth" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none tabular-nums"></select>
-          <p class="text-[11px] text-slate-400 mt-1">若選本月且已過扣款日，儲存後會立即補記本月；若本月已手動記過，請選下個月。</p>
+          <p class="sm:col-span-2 text-[11px] text-slate-400 -mt-1">例如選擇 2026/12 ～ 2027/05，到期後將自動停止扣款；若本月已手動記過，開始月份請選下個月。</p>
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">項目說明／備註</label>
           <input type="text" id="recNote" placeholder="例如：幼稚園學費與雜費"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-tealdeep-600 outline-none" />
+        </div>
+
+        <!-- Notification Settings (扣款提醒通知) -->
+        <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-900 cursor-pointer">
+              <input type="checkbox" id="recNotifyEnabled" checked class="w-4 h-4 rounded accent-tealdeep-700" />
+              <span>🔔 開啟扣款提醒通知</span>
+            </label>
+            <select id="recNotifyDaysBefore" class="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-semibold text-amber-900 outline-none">
+              <option value="0">扣款當日提醒</option>
+              <option value="1" selected>提前 1 天提醒</option>
+              <option value="3">提前 3 天提醒</option>
+              <option value="7">提前 7 天提醒</option>
+            </select>
+          </div>
+          <div id="recNotifyContentGroup" class="space-y-1.5">
+            <input type="text" id="recNotifyMessage" placeholder="留空將自動產生提醒內容（亦可自行輸入）"
+              class="w-full px-3 py-2 rounded-lg border border-amber-200 bg-white text-xs focus:ring-2 focus:ring-tealdeep-600 outline-none" />
+            <div class="text-[11px] text-amber-800/90 leading-relaxed">
+              <span class="font-semibold">自動預覽：</span><span id="recNotifyAutoPreview"></span>
+            </div>
+          </div>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
@@ -1496,6 +1441,8 @@
       renderDashboard();
       renderRecordsAndReports();
       renderRecurringRules();
+      renderUpcomingReminders();
+      updateNotifyButtonUI();
     }
 
     function renderRecurringRules() {
@@ -1507,6 +1454,8 @@
         return;
       }
 
+      const curMonth = getCurrentMonthStr();
+
       container.innerHTML = recurringRules.map((r) => {
         const isExp = r.type === 'expense';
         const isInc = r.type === 'income';
@@ -1517,20 +1466,28 @@
         const title = r.type === 'transfer'
           ? `${accName} → ${accounts[r.toAccountId]?.name || r.toAccountId}`
           : `${r.category} · ${r.subItem || ''}`;
+        const periodLabel = r.endMonth ? `${r.startMonth} ~ ${r.endMonth}` : `自 ${r.startMonth} 起（無期限）`;
+        const isEnded = Boolean(r.endMonth && r.endMonth < curMonth);
+        const notifyEnabled = r.notifyEnabled !== false;
+        const daysBefore = Number(r.notifyDaysBefore ?? 1);
+        const notifyTag = notifyEnabled
+          ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">🔔 ${daysBefore === 0 ? '當日提醒' : `提前 ${daysBefore} 天`}</span>`
+          : '';
 
         return `
-          <div class="p-3.5 flex items-center justify-between gap-3 ${r.active ? 'bg-white' : 'bg-slate-50/80 opacity-60'}">
+          <div class="p-3.5 flex items-center justify-between gap-3 ${r.active && !isEnded ? 'bg-white' : 'bg-slate-50/80 opacity-65'}">
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-900 text-white tabular-nums">每月 ${r.dayOfMonth} 號</span>
                 <span class="text-xs font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${title}</span>
-                ${!r.active ? '<span class="text-[11px] font-semibold text-slate-400">已暫停</span>' : ''}
+                ${notifyTag}
+                ${isEnded ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-200 text-slate-600">已到期結束</span>' : (!r.active ? '<span class="text-[11px] font-semibold text-slate-400">已暫停</span>' : '')}
               </div>
               <div class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
                 ${r.note ? `<span class="font-medium text-slate-700">${r.note}</span><span>•</span>` : ''}
                 <span>${accName}</span>
                 <span>•</span>
-                <span class="tabular-nums">自 ${r.startMonth} 起</span>
+                <span class="tabular-nums font-medium text-slate-600">期間 ${periodLabel}</span>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -1943,11 +1900,61 @@
           return `<option value="${d}" ${d === 5 ? 'selected' : ''}>每月 ${d} 號</option>`;
         }).join('');
       }
+      const monthOptionsHtml = MONTH_OPTIONS.map((m) => `<option value="${m}">${m.replace('-', ' / ')} 月</option>`).join('');
       const startSel = document.getElementById('recStartMonth');
       if (startSel) {
-        startSel.innerHTML = MONTH_OPTIONS.map((m) => `<option value="${m}">${m.replace('-', ' / ')} 月</option>`).join('');
+        startSel.innerHTML = monthOptionsHtml;
         startSel.value = getDefaultMonth();
       }
+      const endSel = document.getElementById('recEndMonth');
+      if (endSel) {
+        endSel.innerHTML = `<option value="">無期限（持續執行）</option>` + monthOptionsHtml;
+        endSel.value = '';
+      }
+    }
+
+    function buildAutoReminderText(rule, dueDateStr = '') {
+      const typeLabel = rule.type === 'income' ? '入帳' : rule.type === 'transfer' ? '轉帳' : '扣款';
+      const accName = accounts[rule.accountId]?.name || '指定帳戶';
+      const itemLabel = rule.note
+        ? rule.note
+        : (rule.type === 'transfer'
+          ? `${accName} → ${accounts[rule.toAccountId]?.name || ''}`
+          : (rule.subItem || rule.category || '固定項目'));
+      const amountNum = Number(rule.amount) || 0;
+      const amountStr = amountNum > 0
+        ? (rule.currency === 'TWD' ? formatTwd(amountNum) : formatEur(amountNum))
+        : (rule.currency === 'TWD' ? 'NT$ 0' : '€ 0.00');
+      const dateText = dueDateStr ? `${dueDateStr}` : `每月 ${rule.dayOfMonth || 5} 號`;
+      return `提醒：${dateText} 將自動${typeLabel}「${itemLabel}」${amountStr}（帳戶：${accName}）`;
+    }
+
+    function updateRecNotifyPreview() {
+      const enabled = document.getElementById('recNotifyEnabled')?.checked ?? true;
+      const group = document.getElementById('recNotifyContentGroup');
+      const daysSel = document.getElementById('recNotifyDaysBefore');
+      if (group) group.classList.toggle('hidden', !enabled);
+      if (daysSel) daysSel.disabled = !enabled;
+
+      const previewEl = document.getElementById('recNotifyAutoPreview');
+      if (!previewEl) return;
+      const customMsg = (document.getElementById('recNotifyMessage')?.value || '').trim();
+      if (customMsg) {
+        previewEl.textContent = customMsg;
+        return;
+      }
+      const draftRule = {
+        type: document.getElementById('recType')?.value || 'expense',
+        dayOfMonth: parseInt(document.getElementById('recDay')?.value, 10) || 5,
+        amount: parseFloat(document.getElementById('recAmount')?.value) || 0,
+        currency: document.getElementById('recCurrency')?.value || 'EUR',
+        accountId: document.getElementById('recAccount')?.value || '',
+        toAccountId: document.getElementById('recToAccount')?.value || '',
+        category: document.getElementById('recCategory')?.value || '',
+        subItem: document.getElementById('recSubItem')?.value || '',
+        note: (document.getElementById('recNote')?.value || '').trim()
+      };
+      previewEl.textContent = buildAutoReminderText(draftRule);
     }
 
     function updateRecFormUI() {
@@ -1968,6 +1975,7 @@
         }
         updateRecSubItems();
       }
+      updateRecNotifyPreview();
     }
 
     function updateRecSubItems() {
@@ -1975,6 +1983,7 @@
       const source = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
       const items = source[document.getElementById('recCategory').value] || [];
       document.getElementById('recSubItem').innerHTML = items.map((item) => `<option value="${item}">${item}</option>`).join('');
+      updateRecNotifyPreview();
     }
 
     window.openRecurringModal = () => {
@@ -1985,6 +1994,9 @@
       document.getElementById('recAmount').value = '';
       document.getElementById('recCurrency').value = 'EUR';
       document.getElementById('recNote').value = '';
+      document.getElementById('recNotifyEnabled').checked = true;
+      document.getElementById('recNotifyDaysBefore').value = '1';
+      document.getElementById('recNotifyMessage').value = '';
       updateRecFormUI();
       document.getElementById('recurringModal').classList.remove('hidden');
       setTimeout(() => document.getElementById('recAmount').focus(), 50);
@@ -2007,7 +2019,11 @@
         ? `${accounts[accountId]?.name} → ${accounts[toAccountId]?.name}`
         : document.getElementById('recSubItem').value;
       const startMonth = document.getElementById('recStartMonth').value || getDefaultMonth();
+      const endMonth = document.getElementById('recEndMonth').value || '';
       const note = document.getElementById('recNote').value.trim();
+      const notifyEnabled = document.getElementById('recNotifyEnabled').checked;
+      const notifyDaysBefore = parseInt(document.getElementById('recNotifyDaysBefore').value, 10) || 0;
+      const notifyMessage = document.getElementById('recNotifyMessage').value.trim();
 
       if (!amount || amount <= 0) {
         showToast('請輸入有效的固定金額');
@@ -2015,6 +2031,10 @@
       }
       if (type === 'transfer' && accountId === toAccountId) {
         showToast('轉出與轉入帳戶不能相同');
+        return;
+      }
+      if (endMonth && endMonth < startMonth) {
+        showToast('扣款結束月份不能早於開始月份');
         return;
       }
 
@@ -2029,7 +2049,11 @@
         category,
         subItem,
         startMonth,
+        endMonth,
         note,
+        notifyEnabled,
+        notifyDaysBefore,
+        notifyMessage,
         active: true,
         processedMonths: []
       };
@@ -2039,7 +2063,8 @@
         await persistSpaceState();
         renderAll();
         closeRecurringModal();
-        showToast(`已新增每月 ${dayOfMonth} 號固定項目！`);
+        const periodMsg = endMonth ? `（${startMonth} ～ ${endMonth}）` : '';
+        showToast(`已新增每月 ${dayOfMonth} 號固定項目${periodMsg}！`);
         await processDueRecurringRules(false);
       } catch (err) {
         console.error('Save recurring rule error:', err);
@@ -2077,13 +2102,14 @@
     function getDueMonthsForRule(rule, todayStr) {
       const curMonth = todayStr.slice(0, 7);
       const startMonth = rule.startMonth || curMonth;
-      if (startMonth > curMonth) return [];
+      const maxMonth = (rule.endMonth && rule.endMonth < curMonth) ? rule.endMonth : curMonth;
+      if (startMonth > maxMonth) return [];
 
       const result = [];
       let [y, m] = startMonth.split('-').map(Number);
-      const [cy, cm] = curMonth.split('-').map(Number);
+      const [ey, em] = maxMonth.split('-').map(Number);
 
-      while (y < cy || (y === cy && m <= cm)) {
+      while (y < ey || (y === ey && m <= em)) {
         const ym = `${y}-${String(m).padStart(2, '0')}`;
         const lastDay = new Date(y, m, 0).getDate();
         const actualDay = Math.min(Number(rule.dayOfMonth) || 1, lastDay);
@@ -2098,6 +2124,175 @@
         }
       }
       return result;
+    }
+
+    function getUpcomingReminders() {
+      const todayStr = getTodayStr();
+      const [ty, tm, td] = todayStr.split('-').map(Number);
+      const todayDate = new Date(ty, tm - 1, td);
+      const curYm = todayStr.slice(0, 7);
+      const nextY = tm === 12 ? ty + 1 : ty;
+      const nextM = tm === 12 ? 1 : tm + 1;
+      const nextYm = `${nextY}-${String(nextM).padStart(2, '0')}`;
+      const candidateMonths = [curYm, nextYm];
+
+      let dismissedIds = [];
+      try {
+        dismissedIds = JSON.parse(localStorage.getItem(`family_ledger_dismissed_${todayStr}`) || '[]');
+      } catch (e) {}
+
+      const reminders = [];
+      (recurringRules || []).filter((r) => r.active && r.notifyEnabled !== false).forEach((rule) => {
+        const daysBefore = Number(rule.notifyDaysBefore ?? 1);
+        for (const ym of candidateMonths) {
+          if (rule.startMonth && ym < rule.startMonth) continue;
+          if (rule.endMonth && ym > rule.endMonth) continue;
+
+          const [y, m] = ym.split('-').map(Number);
+          const lastDay = new Date(y, m, 0).getDate();
+          const actualDay = Math.min(Number(rule.dayOfMonth) || 1, lastDay);
+          const dueDateObj = new Date(y, m - 1, actualDay);
+          const diffDays = Math.round((dueDateObj - todayDate) / 86400000);
+          const dueDateStr = `${ym}-${String(actualDay).padStart(2, '0')}`;
+          const reminderKey = `${rule.id}_${ym}`;
+
+          if (diffDays >= 0 && diffDays <= daysBefore && !dismissedIds.includes(reminderKey)) {
+            const text = (rule.notifyMessage && rule.notifyMessage.trim())
+              ? rule.notifyMessage.trim()
+              : buildAutoReminderText(rule, dueDateStr);
+            reminders.push({
+              key: reminderKey,
+              rule,
+              dueDateStr,
+              diffDays,
+              text
+            });
+          }
+        }
+      });
+
+      reminders.sort((a, b) => a.diffDays - b.diffDays);
+      return reminders;
+    }
+
+    function renderUpcomingReminders() {
+      const banner = document.getElementById('recurringRemindersBanner');
+      if (!banner) return;
+      const reminders = getUpcomingReminders();
+
+      if (reminders.length === 0) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+
+      banner.classList.remove('hidden');
+      banner.innerHTML = reminders.map((item) => {
+        const dayBadge = item.diffDays === 0 ? '今日扣款／入帳' : `${item.diffDays} 天後 (${item.dueDateStr})`;
+        const isToday = item.diffDays === 0;
+        return `
+          <div class="bg-amber-50 border ${isToday ? 'border-amber-400' : 'border-amber-200'} rounded-2xl p-4 shadow-sm flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="text-lg leading-none mt-0.5 shrink-0">🔔</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap mb-0.5">
+                  <span class="text-xs font-bold text-amber-900">固定收支扣款提醒</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isToday ? 'bg-amber-500 text-white' : 'bg-amber-200/80 text-amber-900'} tabular-nums">${dayBadge}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-amber-950 font-medium leading-relaxed">${item.text}</p>
+              </div>
+            </div>
+            <button type="button" onclick="dismissReminderToday('${item.key}')" title="今日關閉此提醒"
+              class="shrink-0 text-xs font-semibold text-amber-700 hover:text-amber-950 px-2 py-1 rounded-lg hover:bg-amber-100 transition-colors">
+              知道了
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      fireBrowserNotifications(reminders);
+    }
+
+    window.dismissReminderToday = (reminderKey) => {
+      const todayStr = getTodayStr();
+      const storageKey = `family_ledger_dismissed_${todayStr}`;
+      try {
+        const arr = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        if (!arr.includes(reminderKey)) arr.push(reminderKey);
+        localStorage.setItem(storageKey, JSON.stringify(arr));
+      } catch (e) {}
+      renderUpcomingReminders();
+    };
+
+    function updateNotifyButtonUI() {
+      const btn = document.getElementById('enableNotifyBtn');
+      if (!btn) return;
+      if (typeof Notification === 'undefined') {
+        btn.classList.add('hidden');
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        btn.textContent = '🔔 通知已開啟';
+        btn.className = 'px-3 py-2 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl transition-all';
+      } else if (Notification.permission === 'denied') {
+        btn.textContent = '🔕 通知已被封鎖';
+        btn.className = 'px-3 py-2 bg-slate-100 text-slate-400 text-xs font-semibold rounded-xl transition-all';
+      } else {
+        btn.textContent = '🔔 開啟提醒通知';
+        btn.className = 'px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold rounded-xl transition-all';
+      }
+    }
+
+    window.requestBrowserNotificationPermission = async () => {
+      if (typeof Notification === 'undefined') {
+        showToast('此瀏覽器不支援系統推播通知，將改於首頁顯示提醒橫幅');
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        showToast('系統提醒通知已開啟！到達提醒日開啟 App 時將自動通知');
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        updateNotifyButtonUI();
+        if (perm === 'granted') {
+          showToast('已開啟扣款提醒通知！');
+          renderUpcomingReminders();
+        } else {
+          showToast('未允許系統通知，仍會在 App 首頁顯示提醒卡片');
+        }
+      } catch (e) {
+        showToast('請至瀏覽器設定允許通知權限');
+      }
+    };
+
+    function fireBrowserNotifications(reminders) {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const todayStr = getTodayStr();
+      const storageKey = `family_ledger_notified_${todayStr}`;
+      let notified = [];
+      try {
+        notified = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      } catch (e) {}
+
+      let updated = false;
+      reminders.forEach((item) => {
+        if (!notified.includes(item.key)) {
+          try {
+            new Notification('家庭記帳本｜扣款提醒', {
+              body: item.text
+            });
+            notified.push(item.key);
+            updated = true;
+          } catch (e) {}
+        }
+      });
+
+      if (updated) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(notified));
+        } catch (e) {}
+      }
     }
 
     async function processDueRecurringRules(manual = false) {
@@ -2400,6 +2595,13 @@
       document.getElementById('recurringForm').addEventListener('submit', handleRecurringSubmit);
       document.getElementById('recType').addEventListener('change', updateRecFormUI);
       document.getElementById('recCategory').addEventListener('change', updateRecSubItems);
+      ['recDay', 'recAmount', 'recCurrency', 'recSubItem', 'recAccount', 'recToAccount', 'recNote', 'recNotifyEnabled', 'recNotifyDaysBefore', 'recNotifyMessage'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', updateRecNotifyPreview);
+          el.addEventListener('change', updateRecNotifyPreview);
+        }
+      });
 
       document.getElementById('recordsPeriodSelect').addEventListener('change', renderRecordsAndReports);
       document.getElementById('filterKeyword').addEventListener('input', renderRecordsAndReports);
