@@ -317,6 +317,17 @@
           </button>
         </form>
       </div>
+
+      <!-- Quick Link to Recurring Rules -->
+      <div class="mt-4 bg-tealdeep-50/80 border border-tealdeep-100 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div class="text-xs text-tealdeep-900">
+          <div class="font-bold text-sm">有每月固定扣款或固定收入？</div>
+          <div class="text-tealdeep-700/90 mt-0.5">例如每月 5 號幼稚園學費、房貸或薪資，設定一次即可每月自動入帳。</div>
+        </div>
+        <button type="button" onclick="openRecurringModal()" class="shrink-0 px-3.5 py-2 bg-tealdeep-700 hover:bg-tealdeep-800 text-white text-xs font-semibold rounded-xl shadow-sm transition-all">
+          + 設定固定項目
+        </button>
+      </div>
     </section>
 
     <!-- ==================== TAB 3: RECORDS & REPORTS (明細與報表) ==================== -->
@@ -450,6 +461,25 @@
         </div>
       </div>
 
+      <!-- Recurring Monthly Rules (每月固定收支) -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">每月固定收支（自動扣款／入帳）</h2>
+            <p class="text-xs text-slate-500 mt-1">設定每月固定日期的支出、收入或轉帳（如每月 5 號幼稚園學費）。到期開啟 App 時將自動入帳並更新資產水位，不會重複扣款。</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="processDueRecurringRules(true)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-all">
+              立即檢查入帳
+            </button>
+            <button type="button" onclick="openRecurringModal()" class="px-3.5 py-2 bg-tealdeep-700 hover:bg-tealdeep-800 text-white text-xs font-semibold rounded-xl transition-all">
+              + 新增固定項目
+            </button>
+          </div>
+        </div>
+        <div id="recurringRulesList" class="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden"></div>
+      </div>
+
       <!-- Exchange Rate -->
       <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
         <div>
@@ -577,6 +607,86 @@
     </div>
   </div>
 
+  <!-- Modal: Add Recurring Rule -->
+  <div id="recurringModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">新增每月固定收支</h3>
+        <button type="button" onclick="closeRecurringModal()" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form id="recurringForm" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">類型</label>
+            <select id="recType" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none">
+              <option value="expense">每月固定支出</option>
+              <option value="income">每月固定收入</option>
+              <option value="transfer">每月固定轉帳</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">每月扣款／入帳日</label>
+            <select id="recDay" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none tabular-nums"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">固定金額</label>
+            <input type="number" id="recAmount" step="0.01" min="0.01" required placeholder="0.00"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-base font-bold tabular-nums focus:ring-2 focus:ring-tealdeep-600 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">幣別</label>
+            <select id="recCurrency" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-tealdeep-600 outline-none">
+              <option value="EUR">EUR (€)</option>
+              <option value="TWD">TWD (NT$)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="recCategoryWrapper" class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">類別</label>
+            <select id="recCategory" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">細項</label>
+            <select id="recSubItem" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div id="recFromAccGroup" class="sm:col-span-2">
+            <label id="recFromAccLabel" class="block text-xs font-semibold text-slate-600 mb-1">扣款帳戶</label>
+            <select id="recAccount" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none"></select>
+          </div>
+          <div id="recToAccGroup" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">轉入帳戶</label>
+            <select id="recToAccount" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">首次開始月份</label>
+          <select id="recStartMonth" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:ring-2 focus:ring-tealdeep-600 outline-none tabular-nums"></select>
+          <p class="text-[11px] text-slate-400 mt-1">若選本月且已過扣款日，儲存後會立即補記本月；若本月已手動記過，請選下個月。</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">項目說明／備註</label>
+          <input type="text" id="recNote" placeholder="例如：幼稚園學費與雜費"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-tealdeep-600 outline-none" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeRecurringModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">取消</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-tealdeep-700 hover:bg-tealdeep-800 text-white">儲存固定規則</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Delete Confirmation -->
   <div id="deleteModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
@@ -669,11 +779,12 @@
       '    cfgSheet = ss.insertSheet("設定");',
       '    cfgSheet.appendRow(["項目", "數值"]);',
       '    cfgSheet.appendRow(["exchangeRate", 34.5]);',
+      '    cfgSheet.appendRow(["recurringRules", "[]"]);',
       '  }',
       '  return { txSheet: txSheet, accSheet: accSheet, cfgSheet: cfgSheet };',
       '}',
       '',
-      'function writeAccountsAndConfig(sheets, accountsObj, exchangeRate) {',
+      'function writeAccountsAndConfig(sheets, accountsObj, exchangeRate, recurringRules) {',
       '  var accSheet = sheets.accSheet;',
       '  accSheet.clearContents();',
       '  accSheet.appendRow(["帳戶ID", "帳戶名稱", "分類", "幣別", "餘額"]);',
@@ -690,6 +801,9 @@
       '  if (exchangeRate) {',
       '    sheets.cfgSheet.getRange(2, 1, 1, 2).setValues([["exchangeRate", Number(exchangeRate)]]);',
       '  }',
+      '  if (recurringRules !== undefined) {',
+      '    sheets.cfgSheet.getRange(3, 1, 1, 2).setValues([["recurringRules", JSON.stringify(recurringRules)]]);',
+      '  }',
       '}',
       '',
       'function doGet(e) {',
@@ -697,9 +811,13 @@
       '    var sheets = getOrInitSheets();',
       '    var cfgVals = sheets.cfgSheet.getDataRange().getValues();',
       '    var exchangeRate = 34.5;',
+      '    var recurringRules = null;',
       '    for (var i = 1; i < cfgVals.length; i++) {',
       '      if (cfgVals[i][0] === "exchangeRate" && Number(cfgVals[i][1]) > 0) {',
       '        exchangeRate = Number(cfgVals[i][1]);',
+      '      }',
+      '      if (cfgVals[i][0] === "recurringRules" && cfgVals[i][1]) {',
+      '        try { recurringRules = JSON.parse(String(cfgVals[i][1])); } catch (ex) {}',
       '      }',
       '    }',
       '    var accVals = sheets.accSheet.getDataRange().getValues();',
@@ -744,6 +862,7 @@
       '      ok: true,',
       '      exchangeRate: exchangeRate,',
       '      accounts: Object.keys(accounts).length > 0 ? accounts : null,',
+      '      recurringRules: recurringRules,',
       '      transactions: transactions',
       '    })).setMimeType(ContentService.MimeType.JSON);',
       '  } catch (err) {',
@@ -766,7 +885,7 @@
       '        Number(tx.exchangeRateUsed) || 34.5, tx.accountId || "", tx.toAccountId || "",',
       '        tx.note || "", Number(tx.createdAt) || Date.now()',
       '      ]);',
-      '      writeAccountsAndConfig(sheets, payload.accounts, payload.exchangeRate);',
+      '      writeAccountsAndConfig(sheets, payload.accounts, payload.exchangeRate, payload.recurringRules);',
       '    } else if (payload.action === "delete_tx" && payload.txId) {',
       '      var vals = sheets.txSheet.getDataRange().getValues();',
       '      for (var i = vals.length - 1; i >= 1; i--) {',
@@ -775,9 +894,9 @@
       '          break;',
       '        }',
       '      }',
-      '      writeAccountsAndConfig(sheets, payload.accounts, payload.exchangeRate);',
+      '      writeAccountsAndConfig(sheets, payload.accounts, payload.exchangeRate, payload.recurringRules);',
       '    } else if (payload.action === "save_state") {',
-      '      writeAccountsAndConfig(sheets, payload.accounts, payload.exchangeRate);',
+      '      writeAccountsAndConfig(sheets, payload.accounts, payload.exchangeRate, payload.recurringRules);',
       '    }',
       '    return ContentService.createTextOutput(JSON.stringify({ ok: true }))',
       '      .setMimeType(ContentService.MimeType.JSON);',
@@ -805,10 +924,12 @@
 
     let sheetWebAppUrl = '';
     let isSyncing = false;
+    let isProcessingRecurring = false;
     let displayCurrency = 'EUR';
     let currentTxType = 'expense';
     let exchangeRate = 34.5;
     let accounts = structuredClone(DEFAULT_ACCOUNTS);
+    let recurringRules = [];
     let allTransactions = [];
 
     let toastTimer = null;
@@ -1018,15 +1139,18 @@
             ? parsed.accounts
             : structuredClone(DEFAULT_ACCOUNTS);
           exchangeRate = Number(parsed.exchangeRate) || 34.5;
+          recurringRules = Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [];
         } else {
           accounts = structuredClone(DEFAULT_ACCOUNTS);
           exchangeRate = 34.5;
+          recurringRules = [];
         }
         const rawTxs = localStorage.getItem(STORAGE_KEY_TXS);
         allTransactions = rawTxs ? JSON.parse(rawTxs) : [];
       } catch (e) {
         accounts = structuredClone(DEFAULT_ACCOUNTS);
         exchangeRate = 34.5;
+        recurringRules = [];
         allTransactions = [];
       }
       document.getElementById('exchangeRateInput').value = exchangeRate;
@@ -1039,6 +1163,7 @@
         localStorage.setItem(STORAGE_KEY_SPACE, JSON.stringify({
           accounts,
           exchangeRate,
+          recurringRules,
           updatedAt: Date.now()
         }));
         localStorage.setItem(STORAGE_KEY_TXS, JSON.stringify(allTransactions));
@@ -1070,7 +1195,8 @@
         await postToGoogleSheet({
           action: 'save_state',
           accounts,
-          exchangeRate
+          exchangeRate,
+          recurringRules
         });
       }
     }
@@ -1101,6 +1227,10 @@
           exchangeRate = Number(data.exchangeRate);
         }
 
+        if (Array.isArray(data.recurringRules)) {
+          recurringRules = data.recurringRules;
+        }
+
         const list = Array.isArray(data.transactions) ? data.transactions : [];
         list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
         allTransactions = list;
@@ -1120,6 +1250,8 @@
       } finally {
         isSyncing = false;
       }
+      // 同步完成後自動檢查並執行到期的每月固定收支
+      await processDueRecurringRules(false);
     }
     window.syncFromGoogleSheet = syncFromGoogleSheet;
 
@@ -1136,6 +1268,7 @@
         syncFromGoogleSheet(false);
       } else {
         setSyncStatus('local');
+        processDueRecurringRules(false);
       }
     }
 
@@ -1198,6 +1331,42 @@
     window.setTxType = setTxType;
 
     // ==================== 6. FORM & TRANSACTIONS ====================
+    function populateCategorySelects() {
+      const source = currentTxType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      const catSel = document.getElementById('txCategory');
+      if (!catSel) return;
+      catSel.innerHTML = Object.keys(source).map((c) => `<option value="${c}">${c}</option>`).join('');
+      updateSubItems();
+    }
+
+    function updateSubItems() {
+      const source = currentTxType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      const catSel = document.getElementById('txCategory');
+      const subSel = document.getElementById('txSubItem');
+      if (!catSel || !subSel) return;
+      const items = source[catSel.value] || [];
+      subSel.innerHTML = items.map((item) => `<option value="${item}">${item}</option>`).join('');
+    }
+
+    function updateConvertedHint() {
+      const amtInput = document.getElementById('txAmount');
+      const currSel = document.getElementById('txCurrency');
+      const hintEl = document.getElementById('txConvertedHint');
+      if (!amtInput || !currSel || !hintEl) return;
+      const val = parseFloat(amtInput.value);
+      if (!val || val <= 0) {
+        hintEl.classList.add('hidden');
+        hintEl.textContent = '';
+        return;
+      }
+      hintEl.classList.remove('hidden');
+      if (currSel.value === 'TWD') {
+        hintEl.textContent = `換算約 ${formatEur(val / (exchangeRate || 34.5))} (匯率 ${exchangeRate})`;
+      } else {
+        hintEl.textContent = `換算約 ${formatTwd(val * (exchangeRate || 34.5))} (匯率 ${exchangeRate})`;
+      }
+    }
+
     function populateAccountSelects() {
       const depositList = Object.values(accounts).filter((a) => a.group === 'deposit');
       const assetList = Object.values(accounts).filter((a) => a.group === 'asset');
@@ -1212,39 +1381,23 @@
 
       const sel1 = document.getElementById('txAccount');
       const sel2 = document.getElementById('txToAccount');
+      const sel3 = document.getElementById('recAccount');
+      const sel4 = document.getElementById('recToAccount');
       const p1 = sel1.value;
       const p2 = sel2.value;
+      const p3 = sel3 ? sel3.value : '';
+      const p4 = sel4 ? sel4.value : '';
       sel1.innerHTML = optionsHtml;
       sel2.innerHTML = optionsHtml;
+      if (sel3) sel3.innerHTML = optionsHtml;
+      if (sel4) sel4.innerHTML = optionsHtml;
       if (p1) sel1.value = p1;
       if (p2) sel2.value = p2;
       else if (sel2.options.length > 1) sel2.selectedIndex = 1;
-    }
-
-    function populateCategorySelects() {
-      const source = currentTxType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-      const catSel = document.getElementById('txCategory');
-      catSel.innerHTML = Object.keys(source).map((c) => `<option value="${c}">${c}</option>`).join('');
-      updateSubItems();
-    }
-
-    function updateSubItems() {
-      const source = currentTxType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-      const items = source[document.getElementById('txCategory').value] || [];
-      document.getElementById('txSubItem').innerHTML = items.map((item) => `<option value="${item}">${item}</option>`).join('');
-    }
-
-    function updateConvertedHint() {
-      const amount = parseFloat(document.getElementById('txAmount').value);
-      const currency = document.getElementById('txCurrency').value;
-      const hint = document.getElementById('txConvertedHint');
-      if (amount > 0) {
-        hint.textContent = currency === 'TWD'
-          ? `約合 ${formatEur(amount / exchangeRate)} (匯率 ${exchangeRate})`
-          : `約合 ${formatTwd(amount * exchangeRate)} (匯率 ${exchangeRate})`;
-        hint.classList.remove('hidden');
-      } else {
-        hint.classList.add('hidden');
+      if (sel3 && p3) sel3.value = p3;
+      if (sel4) {
+        if (p4) sel4.value = p4;
+        else if (sel4.options.length > 1) sel4.selectedIndex = 1;
       }
     }
 
@@ -1342,6 +1495,60 @@
     function renderAll() {
       renderDashboard();
       renderRecordsAndReports();
+      renderRecurringRules();
+    }
+
+    function renderRecurringRules() {
+      const container = document.getElementById('recurringRulesList');
+      if (!container) return;
+
+      if (!recurringRules || recurringRules.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">尚未設定每月固定收支。點擊右上角「+ 新增固定項目」建立（例如：每月 5 號幼稚園學費）。</div>`;
+        return;
+      }
+
+      container.innerHTML = recurringRules.map((r) => {
+        const isExp = r.type === 'expense';
+        const isInc = r.type === 'income';
+        const badgeClass = isExp ? 'bg-coral-50 text-coral-600' : isInc ? 'bg-emerald-50 text-emerald-600' : 'bg-tealdeep-50 text-tealdeep-700';
+        const sign = isExp ? '-' : isInc ? '+' : '⇄ ';
+        const amountStr = r.currency === 'TWD' ? formatTwd(r.amount) : formatEur(r.amount);
+        const accName = accounts[r.accountId]?.name || r.accountId;
+        const title = r.type === 'transfer'
+          ? `${accName} → ${accounts[r.toAccountId]?.name || r.toAccountId}`
+          : `${r.category} · ${r.subItem || ''}`;
+
+        return `
+          <div class="p-3.5 flex items-center justify-between gap-3 ${r.active ? 'bg-white' : 'bg-slate-50/80 opacity-60'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-900 text-white tabular-nums">每月 ${r.dayOfMonth} 號</span>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${title}</span>
+                ${!r.active ? '<span class="text-[11px] font-semibold text-slate-400">已暫停</span>' : ''}
+              </div>
+              <div class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
+                ${r.note ? `<span class="font-medium text-slate-700">${r.note}</span><span>•</span>` : ''}
+                <span>${accName}</span>
+                <span>•</span>
+                <span class="tabular-nums">自 ${r.startMonth} 起</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="text-right mr-1">
+                <div class="text-sm font-bold tabular-nums ${isExp ? 'text-coral-600' : isInc ? 'text-emerald-600' : 'text-tealdeep-700'}">${sign}${amountStr}</div>
+              </div>
+              <button type="button" onclick="toggleRecurringRule('${r.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold ${r.active ? 'bg-slate-100 hover:bg-slate-200 text-slate-600' : 'bg-tealdeep-50 hover:bg-tealdeep-100 text-tealdeep-700'} transition-colors">
+                ${r.active ? '暫停' : '啟用'}
+              </button>
+              <button type="button" onclick="deleteRecurringRule('${r.id}')" title="刪除此固定規則" class="p-1.5 text-slate-400 hover:text-coral-600 hover:bg-coral-50 rounded-lg transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function renderDashboard() {
@@ -1727,6 +1934,265 @@
       }
     }
 
+    // ==================== 8B. RECURRING RULES LOGIC (每月固定收支) ====================
+    function populateRecurringModalOptions() {
+      const daySel = document.getElementById('recDay');
+      if (daySel && daySel.options.length === 0) {
+        daySel.innerHTML = Array.from({ length: 31 }, (_, i) => {
+          const d = i + 1;
+          return `<option value="${d}" ${d === 5 ? 'selected' : ''}>每月 ${d} 號</option>`;
+        }).join('');
+      }
+      const startSel = document.getElementById('recStartMonth');
+      if (startSel) {
+        startSel.innerHTML = MONTH_OPTIONS.map((m) => `<option value="${m}">${m.replace('-', ' / ')} 月</option>`).join('');
+        startSel.value = getDefaultMonth();
+      }
+    }
+
+    function updateRecFormUI() {
+      const type = document.getElementById('recType').value;
+      const isTransfer = type === 'transfer';
+      document.getElementById('recCategoryWrapper').classList.toggle('hidden', isTransfer);
+      document.getElementById('recToAccGroup').classList.toggle('hidden', !isTransfer);
+      document.getElementById('recFromAccGroup').classList.toggle('sm:col-span-2', !isTransfer);
+      document.getElementById('recFromAccLabel').textContent =
+        type === 'expense' ? '扣款帳戶' : type === 'income' ? '入帳帳戶' : '轉出帳戶';
+
+      if (!isTransfer) {
+        const source = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+        const catSel = document.getElementById('recCategory');
+        catSel.innerHTML = Object.keys(source).map((c) => `<option value="${c}">${c}</option>`).join('');
+        if (type === 'expense' && source['育兒']) {
+          catSel.value = '育兒';
+        }
+        updateRecSubItems();
+      }
+    }
+
+    function updateRecSubItems() {
+      const type = document.getElementById('recType').value;
+      const source = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      const items = source[document.getElementById('recCategory').value] || [];
+      document.getElementById('recSubItem').innerHTML = items.map((item) => `<option value="${item}">${item}</option>`).join('');
+    }
+
+    window.openRecurringModal = () => {
+      populateRecurringModalOptions();
+      populateAccountSelects();
+      document.getElementById('recType').value = 'expense';
+      document.getElementById('recDay').value = '5';
+      document.getElementById('recAmount').value = '';
+      document.getElementById('recCurrency').value = 'EUR';
+      document.getElementById('recNote').value = '';
+      updateRecFormUI();
+      document.getElementById('recurringModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('recAmount').focus(), 50);
+    };
+
+    window.closeRecurringModal = () => {
+      document.getElementById('recurringModal').classList.add('hidden');
+    };
+
+    async function handleRecurringSubmit(e) {
+      e.preventDefault();
+      const type = document.getElementById('recType').value;
+      const dayOfMonth = parseInt(document.getElementById('recDay').value, 10) || 5;
+      const amount = parseFloat(document.getElementById('recAmount').value);
+      const currency = document.getElementById('recCurrency').value;
+      const accountId = document.getElementById('recAccount').value;
+      const toAccountId = type === 'transfer' ? document.getElementById('recToAccount').value : null;
+      const category = type === 'transfer' ? '帳戶轉帳' : document.getElementById('recCategory').value;
+      const subItem = type === 'transfer'
+        ? `${accounts[accountId]?.name} → ${accounts[toAccountId]?.name}`
+        : document.getElementById('recSubItem').value;
+      const startMonth = document.getElementById('recStartMonth').value || getDefaultMonth();
+      const note = document.getElementById('recNote').value.trim();
+
+      if (!amount || amount <= 0) {
+        showToast('請輸入有效的固定金額');
+        return;
+      }
+      if (type === 'transfer' && accountId === toAccountId) {
+        showToast('轉出與轉入帳戶不能相同');
+        return;
+      }
+
+      const newRule = {
+        id: `rule_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        dayOfMonth,
+        amount,
+        currency,
+        accountId,
+        toAccountId,
+        category,
+        subItem,
+        startMonth,
+        note,
+        active: true,
+        processedMonths: []
+      };
+
+      recurringRules.push(newRule);
+      try {
+        await persistSpaceState();
+        renderAll();
+        closeRecurringModal();
+        showToast(`已新增每月 ${dayOfMonth} 號固定項目！`);
+        await processDueRecurringRules(false);
+      } catch (err) {
+        console.error('Save recurring rule error:', err);
+        showToast('儲存固定規則失敗');
+      }
+    }
+
+    window.toggleRecurringRule = async (ruleId) => {
+      const rule = recurringRules.find((r) => r.id === ruleId);
+      if (!rule) return;
+      rule.active = !rule.active;
+      try {
+        await persistSpaceState();
+        renderAll();
+        showToast(rule.active ? '已重新啟用此固定項目' : '已暫停此固定項目');
+        if (rule.active) await processDueRecurringRules(false);
+      } catch (e) {
+        console.error(e);
+        showToast('更新狀態失敗');
+      }
+    };
+
+    window.deleteRecurringRule = async (ruleId) => {
+      recurringRules = recurringRules.filter((r) => r.id !== ruleId);
+      try {
+        await persistSpaceState();
+        renderAll();
+        showToast('已刪除固定項目（不影響已入帳的歷史明細）');
+      } catch (e) {
+        console.error(e);
+        showToast('刪除失敗');
+      }
+    };
+
+    function getDueMonthsForRule(rule, todayStr) {
+      const curMonth = todayStr.slice(0, 7);
+      const startMonth = rule.startMonth || curMonth;
+      if (startMonth > curMonth) return [];
+
+      const result = [];
+      let [y, m] = startMonth.split('-').map(Number);
+      const [cy, cm] = curMonth.split('-').map(Number);
+
+      while (y < cy || (y === cy && m <= cm)) {
+        const ym = `${y}-${String(m).padStart(2, '0')}`;
+        const lastDay = new Date(y, m, 0).getDate();
+        const actualDay = Math.min(Number(rule.dayOfMonth) || 1, lastDay);
+        const dueDate = `${ym}-${String(actualDay).padStart(2, '0')}`;
+        if (dueDate <= todayStr) {
+          result.push({ ym, dueDate });
+        }
+        m += 1;
+        if (m > 12) {
+          m = 1;
+          y += 1;
+        }
+      }
+      return result;
+    }
+
+    async function processDueRecurringRules(manual = false) {
+      if (isProcessingRecurring) return;
+      const activeRules = (recurringRules || []).filter((r) => r.active);
+      if (activeRules.length === 0) {
+        if (manual) showToast('目前沒有啟用中的每月固定收支');
+        return;
+      }
+
+      isProcessingRecurring = true;
+      const todayStr = getTodayStr();
+      let generatedCount = 0;
+
+      try {
+        for (const rule of activeRules) {
+          if (!Array.isArray(rule.processedMonths)) rule.processedMonths = [];
+          const dueList = getDueMonthsForRule(rule, todayStr);
+
+          for (const { ym, dueDate } of dueList) {
+            const txId = `rec_${rule.id}_${ym}`;
+            const alreadyInTx = allTransactions.some((t) => t.id === txId);
+            if (alreadyInTx) {
+              if (!rule.processedMonths.includes(ym)) rule.processedMonths.push(ym);
+              continue;
+            }
+            if (rule.processedMonths.includes(ym)) continue;
+
+            const amountEur = toEur(rule.amount, rule.currency, exchangeRate);
+            const newTx = {
+              id: txId,
+              type: rule.type,
+              date: dueDate,
+              amount: rule.amount,
+              currency: rule.currency,
+              amountEur,
+              exchangeRateUsed: exchangeRate,
+              accountId: rule.accountId,
+              toAccountId: rule.toAccountId || null,
+              category: rule.category,
+              subItem: rule.subItem,
+              note: rule.note ? `[固定] ${rule.note}` : '[固定收支]',
+              createdAt: Date.now()
+            };
+
+            if (rule.type === 'expense' && accounts[rule.accountId]) {
+              const delta = fromEurToAccCurr(amountEur, accounts[rule.accountId].currency, exchangeRate);
+              accounts[rule.accountId].balance = Number((accounts[rule.accountId].balance - delta).toFixed(2));
+            } else if (rule.type === 'income' && accounts[rule.accountId]) {
+              const delta = fromEurToAccCurr(amountEur, accounts[rule.accountId].currency, exchangeRate);
+              accounts[rule.accountId].balance = Number((accounts[rule.accountId].balance + delta).toFixed(2));
+            } else if (rule.type === 'transfer') {
+              if (accounts[rule.accountId]) {
+                const dOut = fromEurToAccCurr(amountEur, accounts[rule.accountId].currency, exchangeRate);
+                accounts[rule.accountId].balance = Number((accounts[rule.accountId].balance - dOut).toFixed(2));
+              }
+              if (accounts[rule.toAccountId]) {
+                const dIn = fromEurToAccCurr(amountEur, accounts[rule.toAccountId].currency, exchangeRate);
+                accounts[rule.toAccountId].balance = Number((accounts[rule.toAccountId].balance + dIn).toFixed(2));
+              }
+            }
+
+            rule.processedMonths.push(ym);
+            allTransactions.unshift(newTx);
+
+            if (sheetWebAppUrl) {
+              await postToGoogleSheet({
+                action: 'add_tx',
+                tx: newTx,
+                accounts,
+                exchangeRate,
+                recurringRules
+              });
+            }
+            generatedCount += 1;
+          }
+        }
+
+        if (generatedCount > 0) {
+          allTransactions.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+          saveLocalState();
+          renderAll();
+          showToast(`已自動執行 ${generatedCount} 筆每月固定收支並更新水位！`);
+        } else if (manual) {
+          showToast('所有到期固定收支皆已入帳，無需補記');
+        }
+      } catch (err) {
+        console.error('Process recurring error:', err);
+        if (manual) showToast('自動入帳時發生連線錯誤，請稍後再試');
+      } finally {
+        isProcessingRecurring = false;
+      }
+    }
+    window.processDueRecurringRules = processDueRecurringRules;
+
     window.openDeleteModal = (txId) => {
       deletingTxId = txId;
       document.getElementById('deleteModal').classList.remove('hidden');
@@ -1931,6 +2397,9 @@
       document.getElementById('txCurrency').addEventListener('change', updateConvertedHint);
       document.getElementById('txForm').addEventListener('submit', handleTxSubmit);
       document.getElementById('addAccountForm').addEventListener('submit', handleAddAccountSubmit);
+      document.getElementById('recurringForm').addEventListener('submit', handleRecurringSubmit);
+      document.getElementById('recType').addEventListener('change', updateRecFormUI);
+      document.getElementById('recCategory').addEventListener('change', updateRecSubItems);
 
       document.getElementById('recordsPeriodSelect').addEventListener('change', renderRecordsAndReports);
       document.getElementById('filterKeyword').addEventListener('input', renderRecordsAndReports);
