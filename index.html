@@ -578,6 +578,9 @@
             <button type="button" onclick="processDueRecurringRules(true)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-all">
               立即檢查入帳
             </button>
+            <button type="button" onclick="recoverMissingRecurringRules(true)" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-xl transition-all">
+              🔍 掃描還原舊規則
+            </button>
             <button type="button" onclick="openRecurringModal()" class="ml-auto px-3.5 py-2 bg-tealdeep-700 hover:bg-tealdeep-800 text-white text-xs font-semibold rounded-xl transition-all">
               + 新增固定項目
             </button>
@@ -819,11 +822,11 @@
     </div>
   </div>
 
-  <!-- Modal 6: Add Recurring Monthly Rule -->
+  <!-- Modal 6: Add / Edit Recurring Monthly Rule -->
   <div id="recurringModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-xl my-auto">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">新增每月固定收支</h3>
+        <h3 id="recurringModalTitle" class="text-base font-bold text-slate-900">新增每月固定收支</h3>
         <button type="button" onclick="closeModal('recurringModal')" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
       </div>
       <div class="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
@@ -936,6 +939,7 @@
     const STORAGE_KEY_URL = 'family_ledger_gsheet_url_v2';
     const STORAGE_KEY_SPACE = 'family_ledger_space_v2';
     const STORAGE_KEY_TXS = 'family_ledger_txs_v2';
+    const STORAGE_KEY_DELETED_REC = 'family_ledger_deleted_rec_ids_v2';
 
     const MONTHS_2026_2028 = (() => {
       const list = ['2026-12'];
@@ -1198,6 +1202,7 @@
     let trendChartInstance = null;
     let expensePieChartInstance = null;
     let adjustingAccountId = null;
+    let editingRecurringId = null;
     let renamingTarget = null;
     let confirmCallback = null;
 
@@ -1301,6 +1306,54 @@
     const getDefaultMonth = () => {
       const cur = getCurrentMonthStr();
       return MONTHS_2026_2028.includes(cur) ? cur : '2026-12';
+    };
+
+    const normalizeRecurringRule = (r) => {
+      if (!r || typeof r !== 'object') return null;
+      const amt = Number(r.amount) || 0;
+      if (amt <= 0) return null;
+      const dayVal = Math.min(28, Math.max(1, Number(r.day || r.dayOfMonth || 1)));
+      const typeVal = normalizeTxType(r.type);
+      return {
+        id: String(r.id || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+        active: r.active !== undefined ? Boolean(r.active) : (r.enabled !== undefined ? Boolean(r.enabled) : true),
+        type: typeVal,
+        day: dayVal,
+        amount: amt,
+        currency: String(r.currency || 'EUR').toUpperCase(),
+        category: String(r.category || (typeVal === 'transfer' ? '內部轉帳' : '其他')),
+        subItem: String(r.subItem || r.category || ''),
+        accountId: String(r.accountId || Object.keys(accounts)[0] || 'acc_ing'),
+        toAccountId: r.toAccountId ? String(r.toAccountId) : null,
+        startMonth: /^\d{4}-\d{2}$/.test(String(r.startMonth || '')) ? String(r.startMonth) : getDefaultMonth(),
+        endMonth: /^\d{4}-\d{2}$/.test(String(r.endMonth || '')) ? String(r.endMonth) : '',
+        note: String(r.note || '').replace(/^\[固定\]\s*/, '').trim(),
+        notifyEnabled: r.notifyEnabled !== undefined ? Boolean(r.notifyEnabled) : true,
+        notifyDaysBefore: Number(r.notifyDaysBefore ?? 3),
+        customMessage: String(r.customMessage || ''),
+        recoveredFromTx: Boolean(r.recoveredFromTx),
+        createdAt: Number(r.createdAt) || Date.now()
+      };
+    };
+
+    const getRuleSignature = (r) => `${r.type}|${r.day}|${Number(r.amount).toFixed(2)}|${r.currency}|${r.category}|${r.subItem}|${r.accountId}|${(r.note || '').trim()}`;
+
+    const getDeletedRecurringIds = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DELETED_REC);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch (e) {
+        return new Set();
+      }
+    };
+
+    const markRecurringIdDeleted = (id) => {
+      try {
+        const set = getDeletedRecurringIds();
+        set.add(String(id));
+        localStorage.setItem(STORAGE_KEY_DELETED_REC, JSON.stringify(Array.from(set)));
+      } catch (e) {}
     };
 
     function showToast(msg) {
@@ -1623,14 +1676,24 @@
     // ==================== 7. STORAGE, LEGACY RECOVERY & GOOGLE SHEETS SYNC ====================
     function recoverLegacyLocalData() {
       let recoveredUrl = '';
-      let recoveredRecurring = [];
+      const recoveredRecurringMap = new Map();
       let recoveredTxs = [];
       let recoveredAccounts = null;
+
+      const collectRules = (arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((item) => {
+          const norm = normalizeRecurringRule(item);
+          if (norm && !recoveredRecurringMap.has(norm.id)) {
+            recoveredRecurringMap.set(norm.id, norm);
+          }
+        });
+      };
 
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
-          if (!key || key === STORAGE_KEY_URL || key === STORAGE_KEY_SPACE || key === STORAGE_KEY_TXS) continue;
+          if (!key || key === STORAGE_KEY_URL || key === STORAGE_KEY_SPACE || key === STORAGE_KEY_TXS || key === STORAGE_KEY_DELETED_REC) continue;
           const val = localStorage.getItem(key);
           if (!val) continue;
 
@@ -1646,8 +1709,8 @@
               if (Array.isArray(parsed) && parsed.length > 0) {
                 const first = parsed[0];
                 if (first && typeof first === 'object') {
-                  if ('day' in first && 'startMonth' in first && 'amount' in first) {
-                    if (parsed.length > recoveredRecurring.length) recoveredRecurring = parsed;
+                  if ('day' in first || 'dayOfMonth' in first || 'notifyDaysBefore' in first || ('startMonth' in first && 'amount' in first)) {
+                    collectRules(parsed);
                   } else if ('date' in first && 'type' in first && 'amount' in first) {
                     if (parsed.length > recoveredTxs.length) recoveredTxs = parsed;
                   }
@@ -1656,9 +1719,7 @@
                 if (!recoveredUrl && typeof parsed.sheetWebAppUrl === 'string' && parsed.sheetWebAppUrl.startsWith('https://script.google.com/macros/s/')) {
                   recoveredUrl = parsed.sheetWebAppUrl.trim();
                 }
-                if (Array.isArray(parsed.recurringRules) && parsed.recurringRules.length > recoveredRecurring.length) {
-                  recoveredRecurring = parsed.recurringRules;
-                }
+                if (Array.isArray(parsed.recurringRules)) collectRules(parsed.recurringRules);
                 if (Array.isArray(parsed.transactions) && parsed.transactions.length > recoveredTxs.length) {
                   recoveredTxs = parsed.transactions;
                 }
@@ -1672,8 +1733,99 @@
         }
       } catch (e) {}
 
-      return { recoveredUrl, recoveredRecurring, recoveredTxs, recoveredAccounts };
+      return {
+        recoveredUrl,
+        recoveredRecurring: Array.from(recoveredRecurringMap.values()),
+        recoveredTxs,
+        recoveredAccounts
+      };
     }
+
+    async function recoverMissingRecurringRules(showFeedback = false) {
+      const deletedIds = getDeletedRecurringIds();
+      const existingIds = new Set(recurringRules.map((r) => r.id));
+      const existingSigs = new Set(recurringRules.map(getRuleSignature));
+      let restoredCount = 0;
+
+      // 1. Merge any legacy recurring rules still in browser localStorage (even if recurringRules is non-empty)
+      const legacy = recoverLegacyLocalData();
+      legacy.recoveredRecurring.forEach((rule) => {
+        if (deletedIds.has(rule.id)) return;
+        const sig = getRuleSignature(rule);
+        if (!existingIds.has(rule.id) && !existingSigs.has(sig)) {
+          recurringRules.push(rule);
+          existingIds.add(rule.id);
+          existingSigs.add(sig);
+          restoredCount++;
+        }
+      });
+
+      // 2. Reconstruct missing recurring rules from existing [固定] or rec_* transactions (from Google Sheet 交易明細)
+      const txRuleGroups = new Map();
+      allTransactions.forEach((t) => {
+        const idStr = String(t.id || '');
+        const noteStr = String(t.note || '');
+        const idMatch = idStr.match(/^(rec_[^_]+(?:_[^_]+)*)_(\d{4}-\d{2})$/);
+        const isFixedNote = noteStr.startsWith('[固定]');
+        if (!idMatch && !isFixedNote) return;
+
+        const cleanNote = noteStr.replace(/^\[固定\]\s*/, '').trim();
+        const txDate = normalizeDateStr(t.date);
+        const day = Math.min(28, Math.max(1, Number(txDate.slice(8, 10)) || 1));
+        const ym = txDate.slice(0, 7);
+        const ruleId = idMatch
+          ? idMatch[1]
+          : `rec_restored_${t.type}_${day}_${Math.round((Number(t.amount) || 0) * 100)}_${(t.subItem || t.category || '').slice(0, 12)}`;
+
+        if (!txRuleGroups.has(ruleId)) {
+          txRuleGroups.set(ruleId, {
+            id: ruleId,
+            active: true,
+            type: normalizeTxType(t.type),
+            day,
+            amount: Number(t.amount) || 0,
+            currency: String(t.currency || 'EUR').toUpperCase(),
+            category: String(t.category || '其他'),
+            subItem: String(t.subItem || t.category || ''),
+            accountId: String(t.accountId || Object.keys(accounts)[0] || 'acc_ing'),
+            toAccountId: t.toAccountId ? String(t.toAccountId) : null,
+            startMonth: /^\d{4}-\d{2}$/.test(ym) ? ym : getDefaultMonth(),
+            endMonth: '',
+            note: cleanNote,
+            notifyEnabled: true,
+            notifyDaysBefore: 3,
+            customMessage: '',
+            recoveredFromTx: true,
+            createdAt: Number(t.createdAt) || Date.now()
+          });
+        } else {
+          const grp = txRuleGroups.get(ruleId);
+          if (/^\d{4}-\d{2}$/.test(ym) && ym < grp.startMonth) grp.startMonth = ym;
+        }
+      });
+
+      txRuleGroups.forEach((cand) => {
+        const norm = normalizeRecurringRule(cand);
+        if (!norm || deletedIds.has(norm.id)) return;
+        const sig = getRuleSignature(norm);
+        if (!existingIds.has(norm.id) && !existingSigs.has(sig)) {
+          recurringRules.push(norm);
+          existingIds.add(norm.id);
+          existingSigs.add(sig);
+          restoredCount++;
+        }
+      });
+
+      if (restoredCount > 0) {
+        await persistSpaceState();
+        renderAll();
+        showToast(`已成功找回並還原 ${restoredCount} 筆先前建立的固定扣款！`);
+      } else if (showFeedback) {
+        showToast('掃描完成：所有可從本機與試算表明細辨識的固定扣款都已在清單中。');
+      }
+      return restoredCount;
+    }
+    window.recoverMissingRecurringRules = recoverMissingRecurringRules;
 
     function loadLocalState(legacy = null) {
       let recoveredAnything = false;
@@ -1690,7 +1842,9 @@
               limitEur: Number(parsed.diningBudget.limitEur) || 150
             };
           }
-          recurringRules = Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [];
+          recurringRules = Array.isArray(parsed.recurringRules)
+            ? parsed.recurringRules.map(normalizeRecurringRule).filter(Boolean)
+            : [];
           expenseCategories = (parsed.expenseCategories && Object.keys(parsed.expenseCategories).length > 0)
             ? parsed.expenseCategories : structuredClone(DEFAULT_EXPENSE_CATEGORIES);
           incomeCategories = (parsed.incomeCategories && Object.keys(parsed.incomeCategories).length > 0)
@@ -1703,12 +1857,21 @@
         allTransactions = [];
       }
 
-      // Automatically recover legacy local data if current v2 storage is empty
+      // Merge legacy local data (even if current v2 storage already has 1+ items)
       if (legacy) {
-        if (recurringRules.length === 0 && legacy.recoveredRecurring.length > 0) {
-          recurringRules = legacy.recoveredRecurring;
-          recoveredAnything = true;
-        }
+        const deletedIds = getDeletedRecurringIds();
+        const existingIds = new Set(recurringRules.map((r) => r.id));
+        const existingSigs = new Set(recurringRules.map(getRuleSignature));
+        legacy.recoveredRecurring.forEach((rule) => {
+          if (deletedIds.has(rule.id)) return;
+          const sig = getRuleSignature(rule);
+          if (!existingIds.has(rule.id) && !existingSigs.has(sig)) {
+            recurringRules.push(rule);
+            existingIds.add(rule.id);
+            existingSigs.add(sig);
+            recoveredAnything = true;
+          }
+        });
         if (allTransactions.length === 0 && legacy.recoveredTxs.length > 0) {
           allTransactions = legacy.recoveredTxs.map(normalizeTxRecord);
           recoveredAnything = true;
@@ -1791,9 +1954,27 @@
           };
         }
 
-        // Preserve local recurringRules if cloud doesn't have them yet
-        if (Array.isArray(data.recurringRules) && data.recurringRules.length > 0) {
-          recurringRules = data.recurringRules;
+        // Merge cloud recurringRules with local rules (respecting explicitly deleted IDs)
+        const deletedIds = getDeletedRecurringIds();
+        const cloudRules = Array.isArray(data.recurringRules)
+          ? data.recurringRules.map(normalizeRecurringRule).filter(Boolean)
+          : [];
+        const localBeforeSync = [...recurringRules];
+
+        if (cloudRules.length > 0) {
+          recurringRules = cloudRules.filter((r) => !deletedIds.has(r.id));
+          const cIds = new Set(recurringRules.map((r) => r.id));
+          const cSigs = new Set(recurringRules.map(getRuleSignature));
+          localBeforeSync.forEach((lr) => {
+            if (deletedIds.has(lr.id)) return;
+            const sig = getRuleSignature(lr);
+            if (!cIds.has(lr.id) && !cSigs.has(sig)) {
+              recurringRules.push(lr);
+              cIds.add(lr.id);
+              cSigs.add(sig);
+              shouldPushUp = true;
+            }
+          });
         } else if (recurringRules.length > 0) {
           shouldPushUp = true;
         }
@@ -1812,7 +1993,10 @@
         document.getElementById('diningWarnInput').value = diningBudget.warnEur;
         document.getElementById('diningLimitInput').value = diningBudget.limitEur;
         saveLocalState();
-        if (shouldPushUp) persistSpaceState().catch(() => {});
+
+        // Automatically reconstruct any missing recurring rules from legacy localStorage or [固定] sheet transactions
+        const restored = await recoverMissingRecurringRules(false);
+        if (shouldPushUp && restored === 0) persistSpaceState().catch(() => {});
 
         populateMonthSelects(true);
         populateAccountSelects();
@@ -1822,7 +2006,7 @@
 
         const nowStr = new Date().toTimeString().slice(0, 5);
         setSyncStatus('online', `試算表已同步 (${nowStr})`);
-        if (showFeedback) showToast('已從 Google 試算表同步最新資料！');
+        if (showFeedback && restored === 0) showToast('已從 Google 試算表同步最新資料！');
       } catch (err) {
         setSyncStatus('error', '試算表連線失敗');
         if (showFeedback) showToast('連線失敗，請確認網址與部署權限（須為「所有人」）');
@@ -2400,18 +2584,52 @@
     };
 
     // ==================== 11. RECURRING MONTHLY RULES & REMINDERS ====================
-    window.openRecurringModal = () => {
-      document.getElementById('recType').value = 'expense';
-      document.getElementById('recDay').value = '5';
-      document.getElementById('recCurrency').value = 'EUR';
-      document.getElementById('recAmount').value = '';
-      document.getElementById('recNote').value = '';
-      document.getElementById('recStartMonth').value = getDefaultMonth();
-      document.getElementById('recEndMonth').value = '';
-      document.getElementById('recNotifyEnabled').checked = true;
-      document.getElementById('recNotifyDays').value = '3';
-      document.getElementById('recCustomMsg').value = '';
-      onRecTypeChange();
+    window.openRecurringModal = (ruleId = null) => {
+      editingRecurringId = ruleId;
+      const titleEl = document.getElementById('recurringModalTitle');
+      const existing = ruleId ? recurringRules.find((r) => r.id === ruleId) : null;
+
+      if (existing) {
+        if (titleEl) titleEl.textContent = '編輯每月固定收支';
+        document.getElementById('recType').value = existing.type;
+        onRecTypeChange();
+        document.getElementById('recDay').value = String(existing.day);
+        document.getElementById('recCurrency').value = existing.currency;
+        document.getElementById('recAmount').value = existing.amount;
+        if (existing.type !== 'transfer') {
+          const catSel = document.getElementById('recCategory');
+          if ([...catSel.options].some((o) => o.value === existing.category)) {
+            catSel.value = existing.category;
+            updateRecSubItems();
+            const subSel = document.getElementById('recSubItem');
+            if ([...subSel.options].some((o) => o.value === existing.subItem)) {
+              subSel.value = existing.subItem;
+            }
+          }
+        }
+        if (accounts[existing.accountId]) document.getElementById('recAccount').value = existing.accountId;
+        if (existing.toAccountId && accounts[existing.toAccountId]) document.getElementById('recToAccount').value = existing.toAccountId;
+        document.getElementById('recStartMonth').value = existing.startMonth || getDefaultMonth();
+        document.getElementById('recEndMonth').value = existing.endMonth || '';
+        document.getElementById('recNote').value = existing.note || '';
+        document.getElementById('recNotifyEnabled').checked = existing.notifyEnabled !== false;
+        document.getElementById('recNotifyDays').value = String(existing.notifyDaysBefore ?? 3);
+        document.getElementById('recCustomMsg').value = existing.customMessage || '';
+        updateRecAutoReminderPreview();
+      } else {
+        if (titleEl) titleEl.textContent = '新增每月固定收支';
+        document.getElementById('recType').value = 'expense';
+        document.getElementById('recDay').value = '5';
+        document.getElementById('recCurrency').value = 'EUR';
+        document.getElementById('recAmount').value = '';
+        document.getElementById('recNote').value = '';
+        document.getElementById('recStartMonth').value = getDefaultMonth();
+        document.getElementById('recEndMonth').value = '';
+        document.getElementById('recNotifyEnabled').checked = true;
+        document.getElementById('recNotifyDays').value = '3';
+        document.getElementById('recCustomMsg').value = '';
+        onRecTypeChange();
+      }
       openModal('recurringModal');
     };
 
@@ -2480,19 +2698,34 @@
       if (type === 'transfer' && accountId === toAccountId) { showToast('轉出與轉入帳戶不能相同'); return; }
       if (endMonth && endMonth < startMonth) { showToast('結束月份不能早於開始月份'); return; }
 
-      recurringRules.push({
-        id: `rec_${Date.now()}`,
-        active: true, type, day, amount, currency, category, subItem,
-        accountId, toAccountId, startMonth, endMonth, note,
-        notifyEnabled, notifyDaysBefore, customMessage,
-        createdAt: Date.now()
-      });
+      const isEdit = Boolean(editingRecurringId);
+      if (isEdit) {
+        const idx = recurringRules.findIndex((r) => r.id === editingRecurringId);
+        if (idx !== -1) {
+          recurringRules[idx] = {
+            ...recurringRules[idx],
+            type, day, amount, currency, category, subItem,
+            accountId, toAccountId, startMonth, endMonth, note,
+            notifyEnabled, notifyDaysBefore, customMessage,
+            recoveredFromTx: false
+          };
+        }
+        editingRecurringId = null;
+      } else {
+        recurringRules.push({
+          id: `rec_${Date.now()}`,
+          active: true, type, day, amount, currency, category, subItem,
+          accountId, toAccountId, startMonth, endMonth, note,
+          notifyEnabled, notifyDaysBefore, customMessage,
+          createdAt: Date.now()
+        });
+      }
 
       closeModal('recurringModal');
       await persistSpaceState();
       await processDueRecurringRules(false);
       renderAll();
-      showToast('已建立每月固定規則！');
+      showToast(isEdit ? '已更新每月固定規則！' : '已建立每月固定規則！');
     };
 
     window.toggleRecurringRule = async (id) => {
@@ -2505,6 +2738,7 @@
 
     window.deleteRecurringRule = (id) => {
       openConfirmModal('刪除此固定規則？', '刪除後未來月份不再自動入帳（已產生的歷史交易會保留）。', '刪除', async () => {
+        markRecurringIdDeleted(id);
         recurringRules = recurringRules.filter((x) => x.id !== id);
         await persistSpaceState();
         renderAll();
@@ -3090,7 +3324,7 @@
       const container = document.getElementById('recurringRulesList');
       if (!container) return;
       if (!recurringRules.length) {
-        container.innerHTML = '<div class="p-5 text-center text-xs text-slate-400">尚未設定每月固定收支，點擊「+ 新增固定項目」開始建立。</div>';
+        container.innerHTML = '<div class="p-5 text-center text-xs text-slate-400">尚未設定每月固定收支，點擊「+ 新增固定項目」或「🔍 掃描還原舊規則」。</div>';
         return;
       }
       const curYm = getCurrentMonthStr();
@@ -3105,6 +3339,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-xs font-bold text-slate-900">${r.note || r.subItem || r.category}</span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">每月 ${r.day} 號</span>
+                ${r.recoveredFromTx ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">已從明細還原</span>' : ''}
                 ${isExpired ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">已到期結束</span>' : ''}
               </div>
               <div class="text-[11px] text-slate-500">
@@ -3117,6 +3352,7 @@
             <div class="text-right shrink-0 space-y-1.5">
               <div class="text-xs font-extrabold tabular-nums ${typeColor}">${amtText}</div>
               <div class="flex items-center justify-end gap-2 text-[11px] font-semibold">
+                <button type="button" onclick="openRecurringModal('${r.id}')" class="text-slate-600 hover:text-slate-900">編輯</button>
                 <button type="button" onclick="toggleRecurringRule('${r.id}')" class="text-tealdeep-700 hover:underline">${r.active ? '暫停' : '啟用'}</button>
                 <button type="button" onclick="deleteRecurringRule('${r.id}')" class="text-coral-600 hover:underline">刪除</button>
               </div>
@@ -3232,6 +3468,7 @@
         syncFromGoogleSheet(false);
       } else {
         setSyncStatus('local');
+        recoverMissingRecurringRules(false);
         if (!rateMeta || rateMeta.date !== getTodayStr() || !(Number(exchangeRate) > 0)) {
           fetchLatestBotRate(false).then(() => processDueRecurringRules(false));
         } else {
