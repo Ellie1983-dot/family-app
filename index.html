@@ -589,6 +589,9 @@
             <button type="button" onclick="recoverMissingRecurringRules(true)" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-xl transition-all">
               🔍 掃描還原舊規則
             </button>
+            <button type="button" onclick="cleanupCorruptPre2026RecurringTxs(true)" class="px-3 py-2 bg-coral-50 hover:bg-coral-100 text-coral-600 text-xs font-semibold rounded-xl transition-all">
+              🧹 清除2026年前異常固定紀錄
+            </button>
             <button type="button" onclick="openRecurringModal()" class="ml-auto px-3.5 py-2 bg-tealdeep-700 hover:bg-tealdeep-800 text-white text-xs font-semibold rounded-xl transition-all">
               + 新增固定項目
             </button>
@@ -980,6 +983,7 @@
     const STORAGE_KEY_DELETED_REC = 'family_ledger_deleted_rec_ids_v2';
 
     const BASE_START_YEAR = 2026;
+    const MIN_RECURRING_MONTH = '2026-12';
 
     // 動態月份加減工具（支援無限延伸至任意未來或過去年份）
     function addMonths(ym, delta) {
@@ -1352,6 +1356,10 @@
       if (amt <= 0) return null;
       const dayVal = Math.min(28, Math.max(1, Number(r.day || r.dayOfMonth || 1)));
       const typeVal = normalizeTxType(r.type);
+      const rawStart = String(r.startMonth || '');
+      const safeStart = (/^\d{4}-\d{2}$/.test(rawStart) && rawStart >= MIN_RECURRING_MONTH) ? rawStart : MIN_RECURRING_MONTH;
+      const rawEnd = String(r.endMonth || '');
+      const safeEnd = (/^\d{4}-\d{2}$/.test(rawEnd) && rawEnd >= safeStart) ? rawEnd : '';
       return {
         id: String(r.id || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
         active: r.active !== undefined ? Boolean(r.active) : (r.enabled !== undefined ? Boolean(r.enabled) : true),
@@ -1363,8 +1371,8 @@
         subItem: String(r.subItem || r.category || ''),
         accountId: String(r.accountId || Object.keys(accounts)[0] || 'acc_ing'),
         toAccountId: r.toAccountId ? String(r.toAccountId) : null,
-        startMonth: /^\d{4}-\d{2}$/.test(String(r.startMonth || '')) ? String(r.startMonth) : getDefaultMonth(),
-        endMonth: /^\d{4}-\d{2}$/.test(String(r.endMonth || '')) ? String(r.endMonth) : '',
+        startMonth: safeStart,
+        endMonth: safeEnd,
         note: String(r.note || '').replace(/^\[固定\]\s*/, '').trim(),
         notifyEnabled: r.notifyEnabled !== undefined ? Boolean(r.notifyEnabled) : true,
         notifyDaysBefore: Number(r.notifyDaysBefore ?? 3),
@@ -1805,8 +1813,11 @@
         const isFixedNote = noteStr.startsWith('[固定]');
         if (!idMatch && !isFixedNote) return;
 
-        const cleanNote = noteStr.replace(/^\[固定\]\s*/, '').trim();
         const txDate = normalizeDateStr(t.date);
+        // 略過 2026-12 之前的異常舊年份紀錄，避免還原出錯誤起始月份
+        if (!txDate || txDate.slice(0, 7) < MIN_RECURRING_MONTH) return;
+
+        const cleanNote = noteStr.replace(/^\[固定\]\s*/, '').trim();
         const day = Math.min(28, Math.max(1, Number(txDate.slice(8, 10)) || 1));
         const ym = txDate.slice(0, 7);
         const ruleId = idMatch
@@ -1825,7 +1836,7 @@
             subItem: String(t.subItem || t.category || ''),
             accountId: String(t.accountId || Object.keys(accounts)[0] || 'acc_ing'),
             toAccountId: t.toAccountId ? String(t.toAccountId) : null,
-            startMonth: /^\d{4}-\d{2}$/.test(ym) ? ym : getDefaultMonth(),
+            startMonth: ym >= MIN_RECURRING_MONTH ? ym : MIN_RECURRING_MONTH,
             endMonth: '',
             note: cleanNote,
             notifyEnabled: true,
@@ -1836,7 +1847,7 @@
           });
         } else {
           const grp = txRuleGroups.get(ruleId);
-          if (/^\d{4}-\d{2}$/.test(ym) && ym < grp.startMonth) grp.startMonth = ym;
+          if (/^\d{4}-\d{2}$/.test(ym) && ym >= MIN_RECURRING_MONTH && ym < grp.startMonth) grp.startMonth = ym;
         }
       });
 
@@ -2967,25 +2978,37 @@
     async function processDueRecurringRules(showFeedback = false, includeFullCurrentMonth = true) {
       const today = getTodayStr();
       const curYm = today.slice(0, 7);
+      // 確保至少會登記 2026-12（12/1起）的固定費用
+      const targetYm = curYm < MIN_RECURRING_MONTH ? MIN_RECURRING_MONTH : curYm;
       const newlyAddedTxs = [];
+      let fixedRuleDates = false;
 
       for (const rule of recurringRules) {
         if (!rule.active) continue;
-        const startYm = /^\d{4}-\d{2}$/.test(rule.startMonth) ? rule.startMonth : curYm;
-        const limitYm = (rule.endMonth && rule.endMonth < curYm) ? rule.endMonth : curYm;
+        // 強制校正異常舊年份，避免補登 2026-12 之前的錯誤月份
+        let startYm = (/^\d{4}-\d{2}$/.test(rule.startMonth) && rule.startMonth >= MIN_RECURRING_MONTH)
+          ? rule.startMonth
+          : MIN_RECURRING_MONTH;
+        if (rule.startMonth !== startYm) {
+          rule.startMonth = startYm;
+          fixedRuleDates = true;
+        }
+        const limitYm = (rule.endMonth && rule.endMonth >= startYm && rule.endMonth < targetYm)
+          ? rule.endMonth
+          : targetYm;
 
         let ym = startYm;
         let guard = 0;
-        while (ym <= limitYm && guard < 600) {
+        // 安全上限：單一規則單次最多補登 24 個月，總筆數最多 50 筆，防止異常迴圈
+        while (ym <= limitYm && guard < 24 && newlyAddedTxs.length < 50) {
           guard++;
           const dueDate = `${ym}-${String(rule.day).padStart(2, '0')}`;
-          // 若設定為包含當月全部固定開銷，則本月（如 2026-12）1 號～月底所有固定項目皆立即登記
-          if (!includeFullCurrentMonth && dueDate > today) break;
+          // 預設包含當月全部固定開銷（12/1起無論扣款日皆立即登記進本月支出）
+          if (!includeFullCurrentMonth && ym === curYm && dueDate > today) break;
 
           const txId = `${rule.id}_${ym}`;
           const alreadyExists = allTransactions.some((t) => {
             if (t.id === txId) return true;
-            // 防重複保護：若同一月份已有完全相同的 [固定] 交易紀錄則不重複扣款
             const isSameMonth = (t.date || '').startsWith(ym);
             const isFixed = String(t.note || '').startsWith('[固定]');
             return isSameMonth && isFixed
@@ -3020,6 +3043,10 @@
         }
       }
 
+      if (fixedRuleDates) {
+        await persistSpaceState();
+      }
+
       if (newlyAddedTxs.length > 0) {
         allTransactions.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
         saveLocalState();
@@ -3051,50 +3078,125 @@
     }
     window.processDueRecurringRules = processDueRecurringRules;
 
-    window.requestBrowserNotificationPermission = async () => {
-      if (typeof Notification === 'undefined') { showToast('此瀏覽器不支援系統通知'); return; }
-      const perm = await Notification.requestPermission();
-      updateNotifyButtonUI();
-      showToast(perm === 'granted' ? '已開啟系統提醒通知！' : '未允許通知權限');
-    };
+    async function cleanupCorruptPre2026RecurringTxs(showFeedback = false) {
+      const corrupt = allTransactions.filter((t) => {
+        const isFixed = String(t.note || '').startsWith('[固定]') || String(t.id || '').startsWith('rec_');
+        const ym = String(t.date || '').slice(0, 7);
+        return isFixed && (!ym || ym < MIN_RECURRING_MONTH);
+      });
+      if (!corrupt.length) {
+        if (showFeedback) showToast('沒有發現 2026/12 之前的異常固定紀錄');
+        return;
+      }
+      corrupt.forEach((tx) => applyTxToAccountBalances(tx, -1));
+      const corruptIds = new Set(corrupt.map((t) => t.id));
+      allTransactions = allTransactions.filter((t) => !corruptIds.has(t.id));
+      saveLocalState();
+      renderAll();
+
+      if (sheetWebAppUrl) {
+        // 若筆數 <= 25 自動逐筆從試算表刪除；若筆數過多則先更新帳戶水位並提示於試算表批次刪除
+        if (corrupt.length <= 25) {
+          setSyncStatus('syncing', `正在清除 ${corrupt.length} 筆異常舊紀錄...`);
+          for (const tx of corrupt) {
+            try {
+              await postToGoogleSheet({
+                action: 'delete_tx', txId: tx.id, accounts, exchangeRate, rateMeta, diningBudget, recurringRules, expenseCategories, incomeCategories
+              });
+            } catch (e) {}
+          }
+          const now = new Date();
+          const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          setSyncStatus('online', `試算表已同步 (${hhmm})`);
+          showToast(`已清除 ${corrupt.length} 筆 2026/12 前異常紀錄並還原帳戶水位！`);
+        } else {
+          await persistSpaceState();
+          showToast(`已從 App 清除 ${corrupt.length} 筆異常舊紀錄！若試算表「交易明細」內有 2026/12 前的舊列，可直接全選刪除。`);
+        }
+      } else {
+        showToast(`已清除 ${corrupt.length} 筆 2026/12 前異常紀錄並還原帳戶水位！`);
+      }
+    }
+    window.cleanupCorruptPre2026RecurringTxs = cleanupCorruptPre2026RecurringTxs;
 
     function updateNotifyButtonUI() {
       const btn = document.getElementById('enableNotifyBtn');
-      if (!btn || typeof Notification === 'undefined') return;
+      if (!btn) return;
+      if (typeof Notification === 'undefined') {
+        btn.textContent = '🔕 此瀏覽器不支援通知';
+        btn.disabled = true;
+        return;
+      }
       if (Notification.permission === 'granted') {
-        btn.textContent = '🔔 系統通知已啟用';
-        btn.className = 'px-3 py-2 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl';
+        btn.textContent = '🔔 系統通知已開啟';
+        btn.className = 'px-3 py-2 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-xl transition-all';
+      } else if (Notification.permission === 'denied') {
+        btn.textContent = '🔕 通知已被封鎖';
+        btn.className = 'px-3 py-2 bg-slate-100 text-slate-500 text-xs font-semibold rounded-xl transition-all';
+      } else {
+        btn.textContent = '🔔 開啟系統通知';
+        btn.className = 'px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold rounded-xl transition-all';
       }
     }
+
+    window.requestBrowserNotificationPermission = async () => {
+      if (typeof Notification === 'undefined') {
+        showToast('此瀏覽器不支援系統通知，仍會在 App 首頁顯示提醒卡片');
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        updateNotifyButtonUI();
+        if (perm === 'granted') {
+          showToast('已開啟系統扣款提醒通知！');
+          renderUpcomingReminders();
+        } else {
+          showToast('未授權系統通知，仍會在 App 首頁顯示提醒卡片');
+        }
+      } catch (e) {
+        showToast('無法請求系統通知權限');
+      }
+    };
 
     function renderUpcomingReminders() {
       const banner = document.getElementById('recurringRemindersBanner');
       if (!banner) return;
-      const now = new Date();
-      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
       const curYm = getCurrentMonthStr();
+      const nextYm = addMonths(curYm, 1);
       const alerts = [];
 
-      recurringRules.forEach((rule) => {
+      (recurringRules || []).forEach((rule) => {
         if (!rule.active || !rule.notifyEnabled) return;
-        const candidateMonths = [curYm, addMonths(curYm, 1)];
+        const startYm = rule.startMonth || MIN_RECURRING_MONTH;
+        const endYm = rule.endMonth || '';
+        const daysBefore = Math.max(0, Number(rule.notifyDaysBefore) || 0);
 
-        candidateMonths.forEach((ym) => {
-          if (ym < rule.startMonth) return;
-          if (rule.endMonth && ym > rule.endMonth) return;
-          if (allTransactions.some((t) => t.id === `${rule.id}_${ym}`)) return;
-
+        [curYm, nextYm].forEach((ym) => {
+          if (ym < startYm) return;
+          if (endYm && ym > endYm) return;
           const [y, m] = ym.split('-').map(Number);
-          const due = new Date(y, m - 1, rule.day);
-          const diffDays = Math.round((due - todayMid) / 86400000);
-          if (diffDays >= 0 && diffDays <= (Number(rule.notifyDaysBefore) || 0)) {
-            const msg = rule.customMessage || buildAutoReminderText(rule);
-            alerts.push({ key: `${rule.id}_${ym}`, diffDays, dueStr: `${ym}-${String(rule.day).padStart(2, '0')}`, msg });
+          const dueDateObj = new Date(y, m - 1, Math.min(28, Number(rule.day) || 1));
+          dueDateObj.setHours(0, 0, 0, 0);
+          const diffDays = Math.round((dueDateObj - today) / 86400000);
+          if (diffDays >= 0 && diffDays <= daysBefore) {
+            const msg = rule.customMessage && rule.customMessage.trim()
+              ? rule.customMessage.trim()
+              : buildAutoReminderText(rule);
+            const dayTag = diffDays === 0 ? '今天扣款' : `${diffDays} 天後扣款`;
+            alerts.push({
+              key: `${rule.id}_${ym}`,
+              dayTag,
+              dueDateStr: `${ym}-${String(rule.day).padStart(2, '0')}`,
+              msg
+            });
           }
         });
       });
 
-      if (alerts.length === 0) {
+      if (!alerts.length) {
         banner.classList.add('hidden');
         banner.innerHTML = '';
         return;
@@ -3102,11 +3204,14 @@
 
       banner.classList.remove('hidden');
       banner.innerHTML = alerts.map((a) => `
-        <div class="bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-2xl p-3.5 shadow-xs flex items-start gap-3">
+        <div class="bg-amber-50 border border-amber-200 text-amber-950 rounded-2xl p-3.5 shadow-xs flex items-start gap-3">
           <span class="text-base leading-none mt-0.5 shrink-0">🔔</span>
           <div class="min-w-0 flex-1">
-            <div class="text-xs font-bold mb-0.5">${a.diffDays === 0 ? '今日固定扣款／入帳提醒' : `${a.diffDays} 天後固定扣款提醒 (${a.dueStr})`}</div>
-            <p class="text-xs leading-relaxed">${a.msg}</p>
+            <div class="flex items-center gap-2 mb-0.5">
+              <span class="text-xs font-bold">固定收支扣款提醒</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">${a.dayTag} (${a.dueDateStr})</span>
+            </div>
+            <p class="text-xs leading-relaxed text-amber-900">${a.msg}</p>
           </div>
         </div>
       `).join('');
