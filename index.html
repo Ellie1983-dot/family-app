@@ -163,6 +163,12 @@
             <div id="dashMonthNet" class="text-sm sm:text-lg font-bold mt-0.5 tabular-nums text-white">€ 0.00</div>
           </div>
         </div>
+        <div class="flex justify-end">
+          <button type="button" onclick="openMonthAnalysisFromDash()"
+            class="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors">
+            查看當月單月分析 →
+          </button>
+        </div>
       </div>
 
       <!-- Dynamic Alert Banners (Only visible when triggered) -->
@@ -345,7 +351,10 @@
           <div id="repTotalExp" class="text-base sm:text-xl font-extrabold text-coral-600 mt-1 tabular-nums">€ 0.00</div>
         </div>
         <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-          <div class="text-xs text-slate-500">本期盈虧</div>
+          <div class="text-xs text-slate-500 flex items-center justify-between gap-1">
+            <span>本期盈虧</span>
+            <span id="repSavingsRate" class="text-[10px] font-bold text-slate-400 tabular-nums"></span>
+          </div>
           <div id="repNet" class="text-base sm:text-xl font-extrabold text-slate-900 mt-1 tabular-nums">€ 0.00</div>
         </div>
       </div>
@@ -1196,6 +1205,26 @@
     // ==================== 4. HELPERS ====================
     const getEffectiveRate = () => (Number(exchangeRate) > 0 ? Number(exchangeRate) : 0);
 
+    const normalizeTxType = (raw) => {
+      const s = String(raw || '').trim().toLowerCase();
+      if (s === 'income' || s === '收入' || s === '單次收入') return 'income';
+      if (s === 'transfer' || s === '轉帳' || s === '帳戶轉帳') return 'transfer';
+      return 'expense';
+    };
+
+    const getTxEur = (t) => {
+      if (!t) return 0;
+      const eur = Number(t.amountEur);
+      if (Number.isFinite(eur) && eur > 0) return eur;
+      const amt = Number(t.amount) || 0;
+      if (amt <= 0) return 0;
+      if (String(t.currency || 'EUR').toUpperCase() === 'TWD') {
+        const r = Number(t.exchangeRateUsed) || getEffectiveRate();
+        return r > 0 ? amt / r : 0;
+      }
+      return amt;
+    };
+
     const formatEur = (val) => `€ ${Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const formatTwd = (val) => `NT$ ${Math.round(Number(val || 0)).toLocaleString('en-US')}`;
 
@@ -1231,10 +1260,40 @@
 
     const normalizeDateStr = (raw) => {
       if (!raw) return '';
-      const s = String(raw).trim().replace(/\//g, '-');
-      const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      const s = String(raw).trim();
+      // YYYY-MM-DD or YYYY/M/D or YYYY.M.D
+      const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if (isoMatch) return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+      // DD.MM.YYYY (German locale)
+      const deMatch = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+      if (deMatch) return `${deMatch[3]}-${deMatch[2].padStart(2, '0')}-${deMatch[1].padStart(2, '0')}`;
+      // MM/DD/YYYY (US locale)
+      const usMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (usMatch) return `${usMatch[3]}-${usMatch[1].padStart(2, '0')}-${usMatch[2].padStart(2, '0')}`;
+      // Fallback Date.parse (e.g. "Sun Dec 13 2026 ...")
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+      }
       return s.slice(0, 10);
+    };
+
+    const normalizeTxRecord = (t) => ({
+      ...t,
+      date: normalizeDateStr(t.date),
+      type: normalizeTxType(t.type),
+      amount: Number(t.amount) || 0,
+      currency: String(t.currency || 'EUR').toUpperCase(),
+      amountEur: getTxEur(t)
+    });
+
+    const getAvailableMonths = () => {
+      const set = new Set(MONTHS_2026_2028);
+      allTransactions.forEach((t) => {
+        const ym = String(t.date || '').slice(0, 7);
+        if (/^\d{4}-\d{2}$/.test(ym)) set.add(ym);
+      });
+      return Array.from(set).sort();
     };
 
     const getTodayStr = () => {
@@ -1372,11 +1431,25 @@
       });
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (tabName === 'dashboard') { renderDashboard(); renderDiningBudgetStatus(); renderUpcomingReminders(); }
-      if (tabName === 'records') renderRecordsAndReports();
+      if (tabName === 'dashboard') {
+        requestAnimationFrame(() => { renderDashboard(); renderDiningBudgetStatus(); renderUpcomingReminders(); });
+      }
+      if (tabName === 'records') {
+        requestAnimationFrame(() => renderRecordsAndReports());
+      }
       if (tabName === 'settings') updateSettingModuleSummaries();
     }
     window.switchTab = switchTab;
+
+    window.openMonthAnalysisFromDash = () => {
+      const selectedMonth = document.getElementById('dashMonthSelect').value;
+      const recSel = document.getElementById('recordsPeriodSelect');
+      if (recSel && selectedMonth) {
+        recSel.value = selectedMonth;
+        updateMonthStepButtons();
+      }
+      switchTab('records');
+    };
 
     window.toggleSettingModule = (moduleKey) => {
       const card = document.querySelector(`.setting-module[data-module="${moduleKey}"]`);
@@ -1558,7 +1631,7 @@
     // ==================== 7. STORAGE & GOOGLE SHEETS SYNC ====================
     function loadLocalState() {
       try {
-        const rawSpace = localStorage.getItem(STORAGE_KEY_SPACE);
+        const rawSpace = localStorage.getItem(STORAGE_KEY_SPACE) || localStorage.getItem('family_ledger_space_v1');
         if (rawSpace) {
           const parsed = JSON.parse(rawSpace);
           accounts = (parsed.accounts && Object.keys(parsed.accounts).length > 0) ? parsed.accounts : structuredClone(DEFAULT_ACCOUNTS);
@@ -1576,8 +1649,8 @@
           incomeCategories = (parsed.incomeCategories && Object.keys(parsed.incomeCategories).length > 0)
             ? parsed.incomeCategories : structuredClone(DEFAULT_INCOME_CATEGORIES);
         }
-        const rawTxs = localStorage.getItem(STORAGE_KEY_TXS);
-        allTransactions = rawTxs ? JSON.parse(rawTxs).map((t) => ({ ...t, date: normalizeDateStr(t.date) })) : [];
+        const rawTxs = localStorage.getItem(STORAGE_KEY_TXS) || localStorage.getItem('family_ledger_txs_v1');
+        allTransactions = rawTxs ? JSON.parse(rawTxs).map(normalizeTxRecord) : [];
       } catch (e) {
         accounts = structuredClone(DEFAULT_ACCOUNTS);
         allTransactions = [];
@@ -1587,6 +1660,7 @@
       document.getElementById('exchangeRateInput').value = exchangeRate || '';
       document.getElementById('diningWarnInput').value = diningBudget.warnEur;
       document.getElementById('diningLimitInput').value = diningBudget.limitEur;
+      populateMonthSelects(true);
       populateAccountSelects();
       populateCategorySelects();
       populateFilterCategoryOptions();
@@ -1650,7 +1724,7 @@
         if (data.incomeCategories && Object.keys(data.incomeCategories).length > 0) incomeCategories = data.incomeCategories;
 
         const migrated = migrateCategoriesIfNeeded();
-        const list = Array.isArray(data.transactions) ? data.transactions.map((t) => ({ ...t, date: normalizeDateStr(t.date) })) : [];
+        const list = Array.isArray(data.transactions) ? data.transactions.map(normalizeTxRecord) : [];
         list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
         allTransactions = list;
 
@@ -1660,6 +1734,7 @@
         saveLocalState();
         if (migrated) persistSpaceState().catch(() => {});
 
+        populateMonthSelects(true);
         populateAccountSelects();
         populateCategorySelects();
         populateFilterCategoryOptions();
@@ -1712,20 +1787,25 @@
     };
 
     // ==================== 8. FORM & TRANSACTION LOGIC ====================
-    function populateMonthSelects() {
+    function populateMonthSelects(preserveSelection = false) {
+      const availableMonths = getAvailableMonths();
       const buildGroupedOptions = (includeSpecial = false, includeNoEnd = false) => {
         let html = '';
         if (includeSpecial) {
-          html += `<optgroup label="綜合期間"><option value="ALL">全部期間 (2026/12 ~ 2028/12)</option><option value="2027">2027 全年</option><option value="2028">2028 全年</option></optgroup>`;
+          html += `<optgroup label="綜合期間"><option value="ALL">全部期間</option><option value="2026">2026 全年</option><option value="2027">2027 全年</option><option value="2028">2028 全年</option></optgroup>`;
         }
         if (includeNoEnd) {
           html += `<option value="">無期限（持續扣款）</option>`;
         }
-        const byYear = { '2026': [], '2027': [], '2028': [] };
-        MONTHS_2026_2028.forEach((ym) => byYear[ym.slice(0, 4)].push(ym));
-        Object.entries(byYear).forEach(([yr, list]) => {
+        const byYear = {};
+        availableMonths.forEach((ym) => {
+          const yr = ym.slice(0, 4);
+          if (!byYear[yr]) byYear[yr] = [];
+          byYear[yr].push(ym);
+        });
+        Object.keys(byYear).sort().forEach((yr) => {
           html += `<optgroup label="${yr} 年">`;
-          list.forEach((ym) => {
+          byYear[yr].forEach((ym) => {
             html += `<option value="${ym}">${ym.replace('-', ' / ')} 月</option>`;
           });
           html += `</optgroup>`;
@@ -1735,45 +1815,53 @@
 
       const defMonth = getDefaultMonth();
       const dashSel = document.getElementById('dashMonthSelect');
+      const prevDash = preserveSelection ? dashSel.value : '';
       dashSel.innerHTML = buildGroupedOptions(false, false);
-      dashSel.value = defMonth;
+      dashSel.value = (prevDash && availableMonths.includes(prevDash)) ? prevDash : defMonth;
 
       const recSel = document.getElementById('recordsPeriodSelect');
+      const prevRec = preserveSelection ? recSel.value : '';
       recSel.innerHTML = buildGroupedOptions(true, false);
-      recSel.value = defMonth;
+      recSel.value = prevRec || defMonth;
 
       const startSel = document.getElementById('recStartMonth');
+      const prevStart = preserveSelection ? startSel.value : '';
       startSel.innerHTML = buildGroupedOptions(false, false);
-      startSel.value = defMonth;
+      startSel.value = (prevStart && availableMonths.includes(prevStart)) ? prevStart : defMonth;
 
       const endSel = document.getElementById('recEndMonth');
+      const prevEnd = preserveSelection ? endSel.value : '';
       endSel.innerHTML = buildGroupedOptions(false, true);
-      endSel.value = '';
+      endSel.value = prevEnd;
 
       const daySel = document.getElementById('recDay');
-      daySel.innerHTML = Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}">每月 ${i + 1} 號</option>`).join('');
-      daySel.value = '5';
+      if (!daySel.options.length) {
+        daySel.innerHTML = Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}">每月 ${i + 1} 號</option>`).join('');
+        daySel.value = '5';
+      }
 
       updateMonthStepButtons();
     }
 
     function updateMonthStepButtons() {
+      const availableMonths = getAvailableMonths();
       const dashVal = document.getElementById('dashMonthSelect').value;
-      const dIdx = MONTHS_2026_2028.indexOf(dashVal);
+      const dIdx = availableMonths.indexOf(dashVal);
       document.getElementById('dashPrevMonthBtn').disabled = dIdx <= 0;
-      document.getElementById('dashNextMonthBtn').disabled = dIdx >= MONTHS_2026_2028.length - 1;
+      document.getElementById('dashNextMonthBtn').disabled = dIdx >= availableMonths.length - 1;
 
       const recVal = document.getElementById('recordsPeriodSelect').value;
-      const rIdx = MONTHS_2026_2028.indexOf(recVal);
+      const rIdx = availableMonths.indexOf(recVal);
       document.getElementById('recPrevMonthBtn').disabled = rIdx <= 0;
-      document.getElementById('recNextMonthBtn').disabled = rIdx === -1 || rIdx >= MONTHS_2026_2028.length - 1;
+      document.getElementById('recNextMonthBtn').disabled = rIdx === -1 || rIdx >= availableMonths.length - 1;
     }
 
     window.stepDashMonth = (delta) => {
+      const availableMonths = getAvailableMonths();
       const sel = document.getElementById('dashMonthSelect');
-      const idx = MONTHS_2026_2028.indexOf(sel.value) + delta;
-      if (idx >= 0 && idx < MONTHS_2026_2028.length) {
-        sel.value = MONTHS_2026_2028[idx];
+      const idx = availableMonths.indexOf(sel.value) + delta;
+      if (idx >= 0 && idx < availableMonths.length) {
+        sel.value = availableMonths[idx];
         updateMonthStepButtons();
         renderDashboard();
         renderDiningBudgetStatus();
@@ -1781,10 +1869,11 @@
     };
 
     window.stepRecordsPeriod = (delta) => {
+      const availableMonths = getAvailableMonths();
       const sel = document.getElementById('recordsPeriodSelect');
-      const idx = MONTHS_2026_2028.indexOf(sel.value) + delta;
-      if (idx >= 0 && idx < MONTHS_2026_2028.length) {
-        sel.value = MONTHS_2026_2028[idx];
+      const idx = availableMonths.indexOf(sel.value) + delta;
+      if (idx >= 0 && idx < availableMonths.length) {
+        sel.value = availableMonths[idx];
         updateMonthStepButtons();
         renderRecordsAndReports();
       }
@@ -2618,8 +2707,8 @@
 
       const selectedMonth = document.getElementById('dashMonthSelect').value;
       const monthTxs = allTransactions.filter((t) => (t.date || '').startsWith(selectedMonth));
-      const mInc = monthTxs.filter((t) => t.type === 'income').reduce((s, t) => s + (t.amountEur || 0), 0);
-      const mExp = monthTxs.filter((t) => t.type === 'expense').reduce((s, t) => s + (t.amountEur || 0), 0);
+      const mInc = monthTxs.filter((t) => t.type === 'income').reduce((s, t) => s + getTxEur(t), 0);
+      const mExp = monthTxs.filter((t) => t.type === 'expense').reduce((s, t) => s + getTxEur(t), 0);
       const mNet = mInc - mExp;
 
       document.getElementById('dashMonthInc').textContent = formatPrimary(mInc);
@@ -2696,8 +2785,8 @@
 
       const expTxs = periodTxs.filter((t) => t.type === 'expense');
       const incTxs = periodTxs.filter((t) => t.type === 'income');
-      const totalInc = incTxs.reduce((s, t) => s + (t.amountEur || 0), 0);
-      const totalExp = expTxs.reduce((s, t) => s + (t.amountEur || 0), 0);
+      const totalInc = incTxs.reduce((s, t) => s + getTxEur(t), 0);
+      const totalExp = expTxs.reduce((s, t) => s + getTxEur(t), 0);
       const net = totalInc - totalExp;
 
       document.getElementById('repTotalInc').textContent = formatPrimary(totalInc);
@@ -2705,12 +2794,16 @@
       const netEl = document.getElementById('repNet');
       netEl.textContent = `${net >= 0 ? '+' : '-'}${formatPrimary(Math.abs(net))}`;
       netEl.className = `text-base sm:text-xl font-extrabold mt-1 tabular-nums ${net >= 0 ? 'text-emerald-600' : 'text-coral-600'}`;
+      const rateEl = document.getElementById('repSavingsRate');
+      if (rateEl) {
+        rateEl.textContent = totalInc > 0 ? `儲蓄率 ${((net / totalInc) * 100).toFixed(0)}%` : '';
+      }
 
       const piePalette = ['#f43f5e', '#fb7185', '#f59e0b', '#10b981', '#0d9488', '#06b6d4', '#3b82f6', '#6366f1', '#8b5cf6', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#64748b'];
 
       const renderBars = (txs, totalVal, containerId, usePalette, barColor, emptyText) => {
         const totals = {};
-        txs.forEach((t) => { totals[t.category] = (totals[t.category] || 0) + (t.amountEur || 0); });
+        txs.forEach((t) => { totals[t.category] = (totals[t.category] || 0) + getTxEur(t); });
         const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
         const container = document.getElementById(containerId);
         if (!sorted.length) {
@@ -2749,7 +2842,7 @@
       const subTotals = {};
       expTxs.forEach((t) => {
         const key = `${t.category} / ${t.subItem || t.category}`;
-        subTotals[key] = (subTotals[key] || 0) + (t.amountEur || 0);
+        subTotals[key] = (subTotals[key] || 0) + getTxEur(t);
       });
       const sortedSubs = Object.entries(subTotals).sort((a, b) => b[1] - a[1]);
       document.getElementById('subItemBarsSubtitle').textContent = `${periodLabel} 各細項支出累計`;
@@ -2793,7 +2886,12 @@
 
       const listEl = document.getElementById('txListContainer');
       if (!filtered.length) {
-        listEl.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">此篩選條件下尚無交易紀錄</div>';
+        listEl.innerHTML = !sheetWebAppUrl && allTransactions.length === 0
+          ? `<div class="py-10 text-center space-y-2">
+              <div class="text-xs text-slate-500">目前為本機模式且尚無紀錄，若帳目在 Google 試算表請先連線同步。</div>
+              <button type="button" onclick="switchTab('settings'); toggleSettingModule('gsheet');" class="px-3.5 py-1.5 rounded-xl bg-tealdeep-50 text-tealdeep-700 text-xs font-semibold hover:bg-tealdeep-100">前往綁定 Google 試算表 →</button>
+            </div>`
+          : '<div class="py-10 text-center text-xs text-slate-400">此篩選條件下尚無交易紀錄</div>';
       } else {
         listEl.innerHTML = filtered.map((t) => {
           const accName = accounts[t.accountId]?.name || '已刪除帳戶';
@@ -2831,80 +2929,83 @@
     function renderExpensePieChart(sortedExpCats, totalExp, palette) {
       const ctx = document.getElementById('expensePieChart');
       if (!ctx) return;
-      const hasData = sortedExpCats.length > 0 && totalExp > 0;
-      const mult = displayCurrency === 'TWD' && getEffectiveRate() > 0 ? getEffectiveRate() : 1;
-
-      if (expensePieChartInstance) expensePieChartInstance.destroy();
-      expensePieChartInstance = new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-          labels: hasData ? sortedExpCats.map(([cat]) => cat) : ['無支出資料'],
-          datasets: [{
-            data: hasData ? sortedExpCats.map(([, val]) => Number((val * mult).toFixed(2))) : [1],
-            backgroundColor: hasData ? sortedExpCats.map((_, i) => palette[i % palette.length]) : ['#e2e8f0'],
-            borderWidth: 2,
-            borderColor: '#ffffff'
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '62%',
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (item) => {
-                  if (!hasData) return '此期間尚無支出';
-                  const pct = ((sortedExpCats[item.dataIndex][1] / totalExp) * 100).toFixed(1);
-                  return ` ${item.label}: ${formatPrimary(sortedExpCats[item.dataIndex][1])} (${pct}%)`;
+      try {
+        const hasData = sortedExpCats.length > 0 && totalExp > 0;
+        const mult = displayCurrency === 'TWD' && getEffectiveRate() > 0 ? getEffectiveRate() : 1;
+        if (expensePieChartInstance) expensePieChartInstance.destroy();
+        expensePieChartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: hasData ? sortedExpCats.map(([cat]) => cat) : ['無支出資料'],
+            datasets: [{
+              data: hasData ? sortedExpCats.map(([, val]) => Number((val * mult).toFixed(2))) : [1],
+              backgroundColor: hasData ? sortedExpCats.map((_, i) => palette[i % palette.length]) : ['#e2e8f0'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (item) => {
+                    if (!hasData) return '此期間尚無支出';
+                    const pct = ((sortedExpCats[item.dataIndex][1] / totalExp) * 100).toFixed(1);
+                    return ` ${item.label}: ${formatPrimary(sortedExpCats[item.dataIndex][1])} (${pct}%)`;
+                  }
                 }
               }
             }
           }
-        }
-      });
+        });
+      } catch (e) {}
     }
 
     function renderTrendChart(period) {
       const ctx = document.getElementById('trendChart');
       if (!ctx) return;
-      let months = [];
-      if (period === 'ALL') {
-        months = MONTHS_2026_2028;
-      } else if (period.length === 4) {
-        months = MONTHS_2026_2028.filter((m) => m.startsWith(period));
-      } else {
-        const idx = Math.max(0, MONTHS_2026_2028.indexOf(period));
-        const start = Math.max(0, Math.min(idx - 2, MONTHS_2026_2028.length - 6));
-        months = MONTHS_2026_2028.slice(start, start + 6);
-      }
-      document.getElementById('trendChartSubtitle').textContent = `${months[0]} ~ ${months[months.length - 1]} 各月收入與支出 (${displayCurrency})`;
-
-      const mult = displayCurrency === 'TWD' && getEffectiveRate() > 0 ? getEffectiveRate() : 1;
-      const incData = months.map((m) => Number((allTransactions.filter((t) => t.type === 'income' && (t.date || '').startsWith(m)).reduce((s, t) => s + (t.amountEur || 0), 0) * mult).toFixed(2)));
-      const expData = months.map((m) => Number((allTransactions.filter((t) => t.type === 'expense' && (t.date || '').startsWith(m)).reduce((s, t) => s + (t.amountEur || 0), 0) * mult).toFixed(2)));
-
-      if (trendChartInstance) trendChartInstance.destroy();
-      trendChartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: months,
-          datasets: [
-            { label: `收入 (${displayCurrency})`, data: incData, backgroundColor: '#10b981', borderRadius: 6 },
-            { label: `支出 (${displayCurrency})`, data: expData, backgroundColor: '#f43f5e', borderRadius: 6 }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
-          scales: {
-            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
-            x: { grid: { display: false } }
-          }
+      try {
+        let months = [];
+        if (period === 'ALL') {
+          months = MONTHS_2026_2028;
+        } else if (period.length === 4) {
+          months = MONTHS_2026_2028.filter((m) => m.startsWith(period));
+        } else {
+          const idx = Math.max(0, MONTHS_2026_2028.indexOf(period));
+          const start = Math.max(0, Math.min(idx - 2, MONTHS_2026_2028.length - 6));
+          months = MONTHS_2026_2028.slice(start, start + 6);
         }
-      });
+        document.getElementById('trendChartSubtitle').textContent = `${months[0]} ~ ${months[months.length - 1]} 各月收入與支出 (${displayCurrency})`;
+
+        const mult = displayCurrency === 'TWD' && getEffectiveRate() > 0 ? getEffectiveRate() : 1;
+        const incData = months.map((m) => Number((allTransactions.filter((t) => t.type === 'income' && (t.date || '').startsWith(m)).reduce((s, t) => s + getTxEur(t), 0) * mult).toFixed(2)));
+        const expData = months.map((m) => Number((allTransactions.filter((t) => t.type === 'expense' && (t.date || '').startsWith(m)).reduce((s, t) => s + getTxEur(t), 0) * mult).toFixed(2)));
+
+        if (trendChartInstance) trendChartInstance.destroy();
+        trendChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: months,
+            datasets: [
+              { label: `收入 (${displayCurrency})`, data: incData, backgroundColor: '#10b981', borderRadius: 6 },
+              { label: `支出 (${displayCurrency})`, data: expData, backgroundColor: '#f43f5e', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      } catch (e) {}
     }
 
     function renderRecurringRules() {
@@ -3011,6 +3112,21 @@
     function initApp() {
       populateMonthSelects();
       document.getElementById('txDate').value = getTodayStr();
+
+      try {
+        const savedUrl = localStorage.getItem(STORAGE_KEY_URL)
+          || localStorage.getItem('family_ledger_gsheet_url_v1')
+          || localStorage.getItem('family_ledger_gsheet_url')
+          || localStorage.getItem('family_sheet_url');
+        if (savedUrl) {
+          sheetWebAppUrl = savedUrl.trim();
+          localStorage.setItem(STORAGE_KEY_URL, sheetWebAppUrl);
+        }
+      } catch (e) {}
+
+      document.getElementById('sheetUrlInput').value = sheetWebAppUrl;
+      loadLocalState();
+
       setDisplayCurrency('EUR');
       setTxType('expense');
       setCatManageTab('expense');
@@ -3030,14 +3146,6 @@
           await fn();
         }
       });
-
-      try {
-        const savedUrl = localStorage.getItem(STORAGE_KEY_URL);
-        if (savedUrl) sheetWebAppUrl = savedUrl.trim();
-      } catch (e) {}
-
-      document.getElementById('sheetUrlInput').value = sheetWebAppUrl;
-      loadLocalState();
 
       if (sheetWebAppUrl) {
         syncFromGoogleSheet(false);
