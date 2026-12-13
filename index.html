@@ -58,7 +58,6 @@
     .accordion-open .accordion-chevron {
       transform: rotate(180deg);
     }
-    /* Custom subtle scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -1261,16 +1260,12 @@
     const normalizeDateStr = (raw) => {
       if (!raw) return '';
       const s = String(raw).trim();
-      // YYYY-MM-DD or YYYY/M/D or YYYY.M.D
       const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
       if (isoMatch) return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
-      // DD.MM.YYYY (German locale)
       const deMatch = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
       if (deMatch) return `${deMatch[3]}-${deMatch[2].padStart(2, '0')}-${deMatch[1].padStart(2, '0')}`;
-      // MM/DD/YYYY (US locale)
       const usMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
       if (usMatch) return `${usMatch[3]}-${usMatch[1].padStart(2, '0')}-${usMatch[2].padStart(2, '0')}`;
-      // Fallback Date.parse (e.g. "Sun Dec 13 2026 ...")
       const parsed = new Date(s);
       if (!isNaN(parsed.getTime())) {
         return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
@@ -1563,7 +1558,6 @@
       try {
         let fetched = null;
 
-        // 1. Prefer Google Apps Script backend (direct server-to-server fetch from BOT)
         if (sheetWebAppUrl) {
           try {
             const sep = sheetWebAppUrl.includes('?') ? '&' : '?';
@@ -1575,7 +1569,6 @@
           } catch (e) {}
         }
 
-        // 2. Direct/Proxy fetch from Bank of Taiwan official CSV
         if (!fetched) {
           const botCsvUrl = 'https://rate.bot.com.tw/xrt/flcsv/0/day';
           const endpoints = [
@@ -1594,7 +1587,6 @@
           }
         }
 
-        // 3. Fallback public ECB/market API if BOT proxy is unreachable on current network
         if (!fetched) {
           try {
             const res = await fetch('https://open.er-api.com/v6/latest/EUR', { cache: 'no-store' });
@@ -1628,8 +1620,63 @@
     }
     window.fetchLatestBotRate = fetchLatestBotRate;
 
-    // ==================== 7. STORAGE & GOOGLE SHEETS SYNC ====================
-    function loadLocalState() {
+    // ==================== 7. STORAGE, LEGACY RECOVERY & GOOGLE SHEETS SYNC ====================
+    function recoverLegacyLocalData() {
+      let recoveredUrl = '';
+      let recoveredRecurring = [];
+      let recoveredTxs = [];
+      let recoveredAccounts = null;
+
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key || key === STORAGE_KEY_URL || key === STORAGE_KEY_SPACE || key === STORAGE_KEY_TXS) continue;
+          const val = localStorage.getItem(key);
+          if (!val) continue;
+
+          const trimmed = val.trim();
+          if (!recoveredUrl && trimmed.startsWith('https://script.google.com/macros/s/')) {
+            recoveredUrl = trimmed;
+            continue;
+          }
+
+          if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+            try {
+              const parsed = JSON.parse(trimmed);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                const first = parsed[0];
+                if (first && typeof first === 'object') {
+                  if ('day' in first && 'startMonth' in first && 'amount' in first) {
+                    if (parsed.length > recoveredRecurring.length) recoveredRecurring = parsed;
+                  } else if ('date' in first && 'type' in first && 'amount' in first) {
+                    if (parsed.length > recoveredTxs.length) recoveredTxs = parsed;
+                  }
+                }
+              } else if (parsed && typeof parsed === 'object') {
+                if (!recoveredUrl && typeof parsed.sheetWebAppUrl === 'string' && parsed.sheetWebAppUrl.startsWith('https://script.google.com/macros/s/')) {
+                  recoveredUrl = parsed.sheetWebAppUrl.trim();
+                }
+                if (Array.isArray(parsed.recurringRules) && parsed.recurringRules.length > recoveredRecurring.length) {
+                  recoveredRecurring = parsed.recurringRules;
+                }
+                if (Array.isArray(parsed.transactions) && parsed.transactions.length > recoveredTxs.length) {
+                  recoveredTxs = parsed.transactions;
+                }
+                if (parsed.accounts && typeof parsed.accounts === 'object' && Object.keys(parsed.accounts).length > 0 && !recoveredAccounts) {
+                  const hasNonZero = Object.values(parsed.accounts).some((a) => Number(a?.balance) !== 0);
+                  if (hasNonZero) recoveredAccounts = parsed.accounts;
+                }
+              }
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+
+      return { recoveredUrl, recoveredRecurring, recoveredTxs, recoveredAccounts };
+    }
+
+    function loadLocalState(legacy = null) {
+      let recoveredAnything = false;
       try {
         const rawSpace = localStorage.getItem(STORAGE_KEY_SPACE) || localStorage.getItem('family_ledger_space_v1');
         if (rawSpace) {
@@ -1656,7 +1703,26 @@
         allTransactions = [];
       }
 
-      if (migrateCategoriesIfNeeded()) saveLocalState();
+      // Automatically recover legacy local data if current v2 storage is empty
+      if (legacy) {
+        if (recurringRules.length === 0 && legacy.recoveredRecurring.length > 0) {
+          recurringRules = legacy.recoveredRecurring;
+          recoveredAnything = true;
+        }
+        if (allTransactions.length === 0 && legacy.recoveredTxs.length > 0) {
+          allTransactions = legacy.recoveredTxs.map(normalizeTxRecord);
+          recoveredAnything = true;
+        }
+        const allZero = Object.values(accounts).every((a) => Number(a.balance) === 0);
+        if (allZero && legacy.recoveredAccounts) {
+          accounts = legacy.recoveredAccounts;
+          recoveredAnything = true;
+        }
+      }
+
+      const migrated = migrateCategoriesIfNeeded();
+      if (recoveredAnything || migrated) saveLocalState();
+
       document.getElementById('exchangeRateInput').value = exchangeRate || '';
       document.getElementById('diningWarnInput').value = diningBudget.warnEur;
       document.getElementById('diningLimitInput').value = diningBudget.limitEur;
@@ -1665,6 +1731,10 @@
       populateCategorySelects();
       populateFilterCategoryOptions();
       renderAll();
+
+      if (recoveredAnything) {
+        showToast('已自動找回舊版固定扣款與本機紀錄！');
+      }
     }
 
     function saveLocalState() {
@@ -1706,10 +1776,11 @@
         const data = await res.json();
         if (!data || !data.ok) throw new Error(data?.error || '資料格式錯誤');
 
+        let shouldPushUp = false;
         if (data.accounts && Object.keys(data.accounts).length > 0) {
           accounts = data.accounts;
         } else {
-          await persistSpaceState();
+          shouldPushUp = true;
         }
         if (Number(data.exchangeRate) > 0) exchangeRate = Number(data.exchangeRate);
         if (data.rateMeta && data.rateMeta.date) rateMeta = data.rateMeta;
@@ -1719,11 +1790,20 @@
             limitEur: Number(data.diningBudget.limitEur) || 150
           };
         }
-        if (Array.isArray(data.recurringRules)) recurringRules = data.recurringRules;
+
+        // Preserve local recurringRules if cloud doesn't have them yet
+        if (Array.isArray(data.recurringRules) && data.recurringRules.length > 0) {
+          recurringRules = data.recurringRules;
+        } else if (recurringRules.length > 0) {
+          shouldPushUp = true;
+        }
+
         if (data.expenseCategories && Object.keys(data.expenseCategories).length > 0) expenseCategories = data.expenseCategories;
         if (data.incomeCategories && Object.keys(data.incomeCategories).length > 0) incomeCategories = data.incomeCategories;
 
         const migrated = migrateCategoriesIfNeeded();
+        if (migrated) shouldPushUp = true;
+
         const list = Array.isArray(data.transactions) ? data.transactions.map(normalizeTxRecord) : [];
         list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
         allTransactions = list;
@@ -1732,7 +1812,7 @@
         document.getElementById('diningWarnInput').value = diningBudget.warnEur;
         document.getElementById('diningLimitInput').value = diningBudget.limitEur;
         saveLocalState();
-        if (migrated) persistSpaceState().catch(() => {});
+        if (shouldPushUp) persistSpaceState().catch(() => {});
 
         populateMonthSelects(true);
         populateAccountSelects();
@@ -2838,7 +2918,6 @@
       document.getElementById('expensePieTotalBadge').textContent = `累計支出 ${formatPrimary(totalExp)}`;
       renderExpensePieChart(sortedExpCats, totalExp, piePalette);
 
-      // Sub-items breakdown
       const subTotals = {};
       expTxs.forEach((t) => {
         const key = `${t.category} / ${t.subItem || t.category}`;
@@ -2870,7 +2949,6 @@
         }).join('');
       }
 
-      // Filtered transaction list
       const kw = (document.getElementById('filterKeyword').value || '').trim().toLowerCase();
       const fType = document.getElementById('filterType').value;
       const fCat = document.getElementById('filterCategory').value;
@@ -3113,11 +3191,14 @@
       populateMonthSelects();
       document.getElementById('txDate').value = getTodayStr();
 
+      const legacy = recoverLegacyLocalData();
+
       try {
         const savedUrl = localStorage.getItem(STORAGE_KEY_URL)
           || localStorage.getItem('family_ledger_gsheet_url_v1')
           || localStorage.getItem('family_ledger_gsheet_url')
-          || localStorage.getItem('family_sheet_url');
+          || localStorage.getItem('family_sheet_url')
+          || legacy.recoveredUrl;
         if (savedUrl) {
           sheetWebAppUrl = savedUrl.trim();
           localStorage.setItem(STORAGE_KEY_URL, sheetWebAppUrl);
@@ -3125,7 +3206,7 @@
       } catch (e) {}
 
       document.getElementById('sheetUrlInput').value = sheetWebAppUrl;
-      loadLocalState();
+      loadLocalState(legacy);
 
       setDisplayCurrency('EUR');
       setTxType('expense');
