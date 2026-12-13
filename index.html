@@ -583,8 +583,8 @@
             <button type="button" id="enableNotifyBtn" onclick="requestBrowserNotificationPermission()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold rounded-xl transition-all">
               🔔 開啟系統通知
             </button>
-            <button type="button" onclick="processDueRecurringRules(true)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-all">
-              立即檢查入帳
+            <button type="button" onclick="processDueRecurringRules(true, true)" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-xl transition-all">
+              ⚡ 立即補登本月(12/1起)固定開銷
             </button>
             <button type="button" onclick="recoverMissingRecurringRules(true)" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-xl transition-all">
               🔍 掃描還原舊規則
@@ -2930,33 +2930,44 @@
 
       closeModal('recurringModal');
       await persistSpaceState();
-      await processDueRecurringRules(false);
+      await processDueRecurringRules(false, true);
       renderAll();
-      showToast(isEdit ? '已更新每月固定規則！' : '已建立每月固定規則！');
+      showToast(isEdit ? '已更新固定收支規則！' : '已新增每月固定收支並檢查本月入帳！');
     };
 
-    window.toggleRecurringRule = async (id) => {
-      const r = recurringRules.find((x) => x.id === id);
-      if (!r) return;
-      r.active = !r.active;
+    window.toggleRecurringRule = async (ruleId) => {
+      const rule = recurringRules.find((r) => r.id === ruleId);
+      if (!rule) return;
+      rule.active = !rule.active;
       await persistSpaceState();
+      if (rule.active) {
+        await processDueRecurringRules(false, true);
+      }
       renderAll();
+      showToast(rule.active ? '已啟用此固定項目' : '已暫停此固定項目');
     };
 
-    window.deleteRecurringRule = (id) => {
-      openConfirmModal('刪除此固定規則？', '刪除後未來月份不再自動入帳（已產生的歷史交易會保留）。', '刪除', async () => {
-        markRecurringIdDeleted(id);
-        recurringRules = recurringRules.filter((x) => x.id !== id);
-        await persistSpaceState();
-        renderAll();
-        showToast('已刪除固定規則');
-      });
+    window.deleteRecurringRule = (ruleId) => {
+      const rule = recurringRules.find((r) => r.id === ruleId);
+      if (!rule) return;
+      openConfirmModal(
+        '刪除此固定收支規則？',
+        `將刪除「${rule.note || rule.subItem || rule.category}」的每月自動扣款規則（已產生的歷史交易紀錄會保留）。`,
+        '確認刪除',
+        async () => {
+          recurringRules = recurringRules.filter((r) => r.id !== ruleId);
+          markRecurringIdDeleted(ruleId);
+          await persistSpaceState();
+          renderAll();
+          showToast('已刪除固定收支規則');
+        }
+      );
     };
 
-    async function processDueRecurringRules(showFeedback = false) {
+    async function processDueRecurringRules(showFeedback = false, includeFullCurrentMonth = true) {
       const today = getTodayStr();
       const curYm = today.slice(0, 7);
-      let addedCount = 0;
+      const newlyAddedTxs = [];
 
       for (const rule of recurringRules) {
         if (!rule.active) continue;
@@ -2968,10 +2979,25 @@
         while (ym <= limitYm && guard < 600) {
           guard++;
           const dueDate = `${ym}-${String(rule.day).padStart(2, '0')}`;
-          if (dueDate > today) break;
+          // 若設定為包含當月全部固定開銷，則本月（如 2026-12）1 號～月底所有固定項目皆立即登記
+          if (!includeFullCurrentMonth && dueDate > today) break;
 
           const txId = `${rule.id}_${ym}`;
-          if (!allTransactions.some((t) => t.id === txId)) {
+          const alreadyExists = allTransactions.some((t) => {
+            if (t.id === txId) return true;
+            // 防重複保護：若同一月份已有完全相同的 [固定] 交易紀錄則不重複扣款
+            const isSameMonth = (t.date || '').startsWith(ym);
+            const isFixed = String(t.note || '').startsWith('[固定]');
+            return isSameMonth && isFixed
+              && t.type === rule.type
+              && Math.abs((Number(t.amount) || 0) - (Number(rule.amount) || 0)) < 0.01
+              && t.currency === rule.currency
+              && t.category === rule.category
+              && t.subItem === rule.subItem
+              && t.accountId === rule.accountId;
+          });
+
+          if (!alreadyExists) {
             const r = getEffectiveRate();
             if (!(rule.currency === 'TWD' && !(r > 0))) {
               const newTx = {
@@ -2987,28 +3013,40 @@
 
               applyTxToAccountBalances(newTx, 1);
               allTransactions.unshift(newTx);
-              addedCount++;
-
-              if (sheetWebAppUrl) {
-                try {
-                  await postToGoogleSheet({
-                    action: 'add_tx', tx: newTx, accounts, exchangeRate, rateMeta, diningBudget, recurringRules, expenseCategories, incomeCategories
-                  });
-                } catch (e) {}
-              }
+              newlyAddedTxs.push(newTx);
             }
           }
           ym = addMonths(ym, 1);
         }
       }
 
-      if (addedCount > 0) {
+      if (newlyAddedTxs.length > 0) {
         allTransactions.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
         saveLocalState();
         renderAll();
-        showToast(`已自動入帳 ${addedCount} 筆到期的每月固定收支！`);
+
+        if (sheetWebAppUrl) {
+          setSyncStatus('syncing', `正在寫入 ${newlyAddedTxs.length} 筆固定開銷至試算表...`);
+          let syncedCount = 0;
+          for (const tx of newlyAddedTxs) {
+            try {
+              await postToGoogleSheet({
+                action: 'add_tx', tx, accounts, exchangeRate, rateMeta, diningBudget, recurringRules, expenseCategories, incomeCategories
+              });
+              syncedCount++;
+            } catch (e) {
+              console.warn('Recurring tx sync error:', e);
+            }
+          }
+          const now = new Date();
+          const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          setSyncStatus('online', `試算表已同步 (${hhmm})`);
+          showToast(`已登記 ${newlyAddedTxs.length} 筆 12/1 起固定開銷（已同步 ${syncedCount} 筆至試算表）！`);
+        } else {
+          showToast(`已自動登記 ${newlyAddedTxs.length} 筆 12/1 起固定開銷至支出明細！`);
+        }
       } else if (showFeedback) {
-        showToast('目前沒有尚未入帳的到期固定收支');
+        showToast('本月（12/1 起）所有固定開銷皆已登記完成，無遺漏項目');
       }
     }
     window.processDueRecurringRules = processDueRecurringRules;
