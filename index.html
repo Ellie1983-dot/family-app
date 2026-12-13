@@ -140,7 +140,11 @@
             <button type="button" id="dashPrevMonthBtn" onclick="stepDashMonth(-1)" class="w-8 h-8 rounded-xl hover:bg-white/20 flex items-center justify-center transition-colors" aria-label="上個月">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
             </button>
-            <select id="dashMonthSelect" class="bg-transparent text-white text-xs sm:text-sm font-bold px-1.5 py-1 outline-none cursor-pointer [&>optgroup]:text-slate-900 [&>option]:text-slate-900"></select>
+            <input type="hidden" id="dashMonthSelect" value="2026-12" />
+            <button type="button" id="dashMonthDisplay" onclick="openMonthPicker('dash')" class="flex items-center gap-1 text-white text-xs sm:text-sm font-bold px-2 py-1 rounded-xl hover:bg-white/15 transition-colors tabular-nums">
+              <span id="dashMonthLabel">2026 / 12 月</span>
+              <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+            </button>
             <button type="button" id="dashNextMonthBtn" onclick="stepDashMonth(1)" class="w-8 h-8 rounded-xl hover:bg-white/20 flex items-center justify-center transition-colors" aria-label="下個月">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
             </button>
@@ -289,7 +293,7 @@
             </div>
             <div id="txDateCol">
               <label class="block text-xs font-semibold text-slate-600 mb-1.5">日期</label>
-              <input type="date" id="txDate" min="2026-01-01" max="2028-12-31" required
+              <input type="date" id="txDate" required
                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium bg-white focus:ring-2 focus:ring-tealdeep-600 outline-none" />
             </div>
           </div>
@@ -327,7 +331,11 @@
           <button type="button" id="recPrevMonthBtn" onclick="stepRecordsPeriod(-1)" class="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-slate-600 transition-colors" aria-label="上個月">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
           </button>
-          <select id="recordsPeriodSelect" onchange="onRecordsPeriodChange()" class="bg-transparent text-slate-900 text-xs sm:text-sm font-bold px-2 py-1 outline-none cursor-pointer"></select>
+          <input type="hidden" id="recordsPeriodSelect" value="2026-12" />
+          <button type="button" id="recordsPeriodDisplay" onclick="openMonthPicker('records')" class="flex items-center gap-1.5 text-slate-900 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg hover:bg-white transition-colors tabular-nums">
+            <span id="recordsPeriodLabel">2026 / 12 月</span>
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+          </button>
           <button type="button" id="recNextMonthBtn" onclick="stepRecordsPeriod(1)" class="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-slate-600 transition-colors" aria-label="下個月">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
           </button>
@@ -886,11 +894,19 @@
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">扣款開始月份</label>
-            <select id="recStartMonth" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none"></select>
+            <input type="hidden" id="recStartMonth" value="2026-12" />
+            <button type="button" onclick="openMonthPicker('recStart')" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white flex items-center justify-between gap-1 hover:border-tealdeep-600 transition-colors tabular-nums">
+              <span id="recStartMonthLabel">2026 / 12 月</span>
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+            </button>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">扣款結束月份</label>
-            <select id="recEndMonth" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none"></select>
+            <input type="hidden" id="recEndMonth" value="" />
+            <button type="button" onclick="openMonthPicker('recEnd')" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white flex items-center justify-between gap-1 hover:border-tealdeep-600 transition-colors tabular-nums">
+              <span id="recEndMonthLabel">無期限（持續扣款）</span>
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+            </button>
           </div>
         </div>
 
@@ -930,6 +946,28 @@
     </div>
   </div>
 
+  <!-- Modal 7: Infinite Scroll Month Picker (無限延續月份選擇器) -->
+  <div id="monthPickerModal" onclick="if(event.target===this) closeModal('monthPickerModal')" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-sm shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 id="monthPickerTitle" class="text-base font-bold text-slate-900">選擇月份</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">往下滑動自動無限載入未來年份與月份</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="jumpMonthPickerToCurrent()" class="px-2.5 py-1 rounded-lg bg-tealdeep-50 hover:bg-tealdeep-100 text-tealdeep-700 text-xs font-semibold">本月</button>
+          <button type="button" onclick="closeModal('monthPickerModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none px-1">&times;</button>
+        </div>
+      </div>
+
+      <!-- Optional Special Options (ALL / No End Date) -->
+      <div id="monthPickerTopOptions" class="px-4 pt-3 pb-1 shrink-0 space-y-1.5"></div>
+
+      <!-- Infinite Scroll Month List -->
+      <div id="monthPickerScrollList" onscroll="handleMonthPickerScroll()" class="flex-1 overflow-y-auto px-4 pb-5 space-y-4"></div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-lg transition-all duration-300 opacity-0 pointer-events-none max-w-[90vw] text-center"></div>
 
@@ -941,15 +979,24 @@
     const STORAGE_KEY_TXS = 'family_ledger_txs_v2';
     const STORAGE_KEY_DELETED_REC = 'family_ledger_deleted_rec_ids_v2';
 
-    const MONTHS_2026_2028 = (() => {
-      const list = ['2026-12'];
-      for (const yr of [2027, 2028]) {
-        for (let m = 1; m <= 12; m++) {
-          list.push(`${yr}-${String(m).padStart(2, '0')}`);
-        }
-      }
-      return list;
-    })();
+    const BASE_START_YEAR = 2026;
+
+    // 動態月份加減工具（支援無限延伸至任意未來或過去年份）
+    function addMonths(ym, delta) {
+      const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+      const y = m ? Number(m[1]) : 2026;
+      const mo = m ? Number(m[2]) - 1 : 11;
+      const d = new Date(y, mo + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatPeriodDisplay(val) {
+      if (!val) return '無期限（持續扣款）';
+      if (val === 'ALL') return '全部期間';
+      if (/^\d{4}$/.test(val)) return `${val} 全年`;
+      if (/^\d{4}-\d{2}$/.test(val)) return `${val.replace('-', ' / ')} 月`;
+      return val;
+    }
 
     const DEFAULT_ACCOUNTS = {
       acc_ib_cash: { id: 'acc_ib_cash', name: 'IB(歐元計價)', group: 'deposit', currency: 'EUR', balance: 0 },
@@ -1205,6 +1252,9 @@
     let editingRecurringId = null;
     let renamingTarget = null;
     let confirmCallback = null;
+    let activeMonthPickerTarget = null;
+    let monthPickerLoadedMaxYear = 2032;
+    let monthPickerLoadedMinYear = 2026;
 
     // ==================== 4. HELPERS ====================
     const getEffectiveRate = () => (Number(exchangeRate) > 0 ? Number(exchangeRate) : 0);
@@ -1287,15 +1337,6 @@
       amountEur: getTxEur(t)
     });
 
-    const getAvailableMonths = () => {
-      const set = new Set(MONTHS_2026_2028);
-      allTransactions.forEach((t) => {
-        const ym = String(t.date || '').slice(0, 7);
-        if (/^\d{4}-\d{2}$/.test(ym)) set.add(ym);
-      });
-      return Array.from(set).sort();
-    };
-
     const getTodayStr = () => {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1303,10 +1344,7 @@
 
     const getCurrentMonthStr = () => getTodayStr().slice(0, 7);
 
-    const getDefaultMonth = () => {
-      const cur = getCurrentMonthStr();
-      return MONTHS_2026_2028.includes(cur) ? cur : '2026-12';
-    };
+    const getDefaultMonth = () => getCurrentMonthStr() || '2026-12';
 
     const normalizeRecurringRule = (r) => {
       if (!r || typeof r !== 'object') return null;
@@ -1491,10 +1529,8 @@
 
     window.openMonthAnalysisFromDash = () => {
       const selectedMonth = document.getElementById('dashMonthSelect').value;
-      const recSel = document.getElementById('recordsPeriodSelect');
-      if (recSel && selectedMonth) {
-        recSel.value = selectedMonth;
-        updateMonthStepButtons();
+      if (selectedMonth) {
+        setPickerValue('records', selectedMonth, false);
       }
       switchTab('records');
     };
@@ -1910,132 +1946,159 @@
     }
 
     async function postToGoogleSheet(payload) {
-      if (!sheetWebAppUrl) return;
+      if (!sheetWebAppUrl) return null;
       const res = await fetch(sheetWebAppUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
       const json = await res.json();
-      if (!json || !json.ok) throw new Error(json?.error || '寫入失敗');
+      if (!json || json.ok === false) {
+        throw new Error(json?.error || 'Google 試算表寫入失敗');
+      }
+      return json;
     }
 
     async function persistSpaceState() {
       saveLocalState();
-      if (sheetWebAppUrl) {
+      if (!sheetWebAppUrl) return;
+      try {
         await postToGoogleSheet({
           action: 'save_state',
-          accounts, exchangeRate, rateMeta, diningBudget, recurringRules, expenseCategories, incomeCategories
+          accounts,
+          exchangeRate,
+          rateMeta,
+          diningBudget,
+          recurringRules,
+          expenseCategories,
+          incomeCategories
         });
+      } catch (e) {
+        console.warn('Google Sheet save_state error:', e);
       }
     }
 
     async function syncFromGoogleSheet(showFeedback = false) {
       if (!sheetWebAppUrl || isSyncing) return;
       isSyncing = true;
-      setSyncStatus('syncing', '同步試算表中...');
+      setSyncStatus('syncing', '正在同步試算表...');
       try {
-        const res = await fetch(sheetWebAppUrl, { method: 'GET', cache: 'no-store' });
-        const data = await res.json();
-        if (!data || !data.ok) throw new Error(data?.error || '資料格式錯誤');
-
-        let shouldPushUp = false;
-        if (data.accounts && Object.keys(data.accounts).length > 0) {
-          accounts = data.accounts;
-        } else {
-          shouldPushUp = true;
+        const sep = sheetWebAppUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${sheetWebAppUrl}${sep}_t=${Date.now()}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (!json || json.ok === false) {
+          throw new Error(json?.error || '試算表回應異常');
         }
-        if (Number(data.exchangeRate) > 0) exchangeRate = Number(data.exchangeRate);
-        if (data.rateMeta && data.rateMeta.date) rateMeta = data.rateMeta;
-        if (data.diningBudget && Number(data.diningBudget.limitEur) > 0) {
+
+        if (json.accounts && Object.keys(json.accounts).length > 0) {
+          accounts = json.accounts;
+        }
+        if (Number(json.exchangeRate) > 0) {
+          exchangeRate = Number(json.exchangeRate);
+        }
+        if (json.rateMeta && Number(json.rateMeta.rate) > 0) {
+          rateMeta = json.rateMeta;
+          exchangeRate = Number(json.rateMeta.rate);
+        }
+        if (json.diningBudget && Number(json.diningBudget.limitEur) > 0) {
           diningBudget = {
-            warnEur: Number(data.diningBudget.warnEur) || 100,
-            limitEur: Number(data.diningBudget.limitEur) || 150
+            warnEur: Number(json.diningBudget.warnEur) || 100,
+            limitEur: Number(json.diningBudget.limitEur) || 150
           };
         }
-
-        // Merge cloud recurringRules with local rules (respecting explicitly deleted IDs)
-        const deletedIds = getDeletedRecurringIds();
-        const cloudRules = Array.isArray(data.recurringRules)
-          ? data.recurringRules.map(normalizeRecurringRule).filter(Boolean)
-          : [];
-        const localBeforeSync = [...recurringRules];
-
-        if (cloudRules.length > 0) {
-          recurringRules = cloudRules.filter((r) => !deletedIds.has(r.id));
-          const cIds = new Set(recurringRules.map((r) => r.id));
-          const cSigs = new Set(recurringRules.map(getRuleSignature));
-          localBeforeSync.forEach((lr) => {
-            if (deletedIds.has(lr.id)) return;
-            const sig = getRuleSignature(lr);
-            if (!cIds.has(lr.id) && !cSigs.has(sig)) {
-              recurringRules.push(lr);
-              cIds.add(lr.id);
-              cSigs.add(sig);
-              shouldPushUp = true;
-            }
-          });
-        } else if (recurringRules.length > 0) {
-          shouldPushUp = true;
+        if (json.expenseCategories && Object.keys(json.expenseCategories).length > 0) {
+          expenseCategories = json.expenseCategories;
+        }
+        if (json.incomeCategories && Object.keys(json.incomeCategories).length > 0) {
+          incomeCategories = json.incomeCategories;
         }
 
-        if (data.expenseCategories && Object.keys(data.expenseCategories).length > 0) expenseCategories = data.expenseCategories;
-        if (data.incomeCategories && Object.keys(data.incomeCategories).length > 0) incomeCategories = data.incomeCategories;
+        // 智慧合併雲端與本機固定扣款規則（避免覆蓋已存在或剛找回的規則）
+        const deletedIds = getDeletedRecurringIds();
+        const mergedMap = new Map();
+        const sigSet = new Set();
+        const cloudRules = Array.isArray(json.recurringRules)
+          ? json.recurringRules.map(normalizeRecurringRule).filter(Boolean)
+          : [];
+        cloudRules.forEach((r) => {
+          if (deletedIds.has(r.id)) return;
+          mergedMap.set(r.id, r);
+          sigSet.add(getRuleSignature(r));
+        });
+        let hadExtraLocalRules = false;
+        recurringRules.forEach((r) => {
+          const norm = normalizeRecurringRule(r);
+          if (!norm || deletedIds.has(norm.id)) return;
+          const sig = getRuleSignature(norm);
+          if (!mergedMap.has(norm.id) && !sigSet.has(sig)) {
+            mergedMap.set(norm.id, norm);
+            sigSet.add(sig);
+            hadExtraLocalRules = true;
+          }
+        });
+        recurringRules = Array.from(mergedMap.values());
+
+        if (Array.isArray(json.transactions)) {
+          allTransactions = json.transactions
+            .map(normalizeTxRecord)
+            .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+        }
 
         const migrated = migrateCategoriesIfNeeded();
-        if (migrated) shouldPushUp = true;
-
-        const list = Array.isArray(data.transactions) ? data.transactions.map(normalizeTxRecord) : [];
-        list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
-        allTransactions = list;
-
         document.getElementById('exchangeRateInput').value = exchangeRate || '';
         document.getElementById('diningWarnInput').value = diningBudget.warnEur;
         document.getElementById('diningLimitInput').value = diningBudget.limitEur;
-        saveLocalState();
-
-        // Automatically reconstruct any missing recurring rules from legacy localStorage or [固定] sheet transactions
-        const restored = await recoverMissingRecurringRules(false);
-        if (shouldPushUp && restored === 0) persistSpaceState().catch(() => {});
 
         populateMonthSelects(true);
         populateAccountSelects();
         populateCategorySelects();
         populateFilterCategoryOptions();
+        saveLocalState();
+
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        setSyncStatus('online', `試算表已同步 (${hhmm})`);
         renderAll();
 
-        const nowStr = new Date().toTimeString().slice(0, 5);
-        setSyncStatus('online', `試算表已同步 (${nowStr})`);
-        if (showFeedback && restored === 0) showToast('已從 Google 試算表同步最新資料！');
+        // 若雲端尚未有初始帳戶、有合併進來的本機固定規則或分類搬移，補寫回試算表
+        if (!json.accounts || hadExtraLocalRules || migrated) {
+          await persistSpaceState();
+        }
+
+        // 從剛同步下來的明細檢查是否可還原先前建立的固定扣款
+        await recoverMissingRecurringRules(false);
+
+        if (!rateMeta || rateMeta.date !== getTodayStr() || !(Number(exchangeRate) > 0)) {
+          await fetchLatestBotRate(false);
+        }
+        await processDueRecurringRules(false);
+
+        if (showFeedback) showToast('已從 Google 試算表同步最新資料！');
       } catch (err) {
+        console.error('syncFromGoogleSheet error:', err);
         setSyncStatus('error', '試算表連線失敗');
-        if (showFeedback) showToast('連線失敗，請確認網址與部署權限（須為「所有人」）');
+        if (showFeedback) showToast('試算表連線失敗，請確認網址與「所有人」存取權限');
       } finally {
         isSyncing = false;
       }
-
-      if (!rateMeta || rateMeta.date !== getTodayStr() || !(Number(exchangeRate) > 0)) {
-        await fetchLatestBotRate(false);
-      }
-      await processDueRecurringRules(false);
     }
     window.syncFromGoogleSheet = syncFromGoogleSheet;
 
     window.saveGoogleSheetUrl = async () => {
-      const url = document.getElementById('sheetUrlInput').value.trim();
-      if (!url || !url.startsWith('https://script.google.com/')) {
-        showToast('請貼上正確的 Google Apps Script 網址（https://script.google.com/.../exec）');
+      const val = (document.getElementById('sheetUrlInput').value || '').trim();
+      if (!val || !val.startsWith('https://script.google.com/macros/s/')) {
+        showToast('請貼上正確的 Google Apps Script 網址（結尾為 /exec）');
         return;
       }
-      sheetWebAppUrl = url;
-      try { localStorage.setItem(STORAGE_KEY_URL, url); } catch (e) {}
+      sheetWebAppUrl = val;
+      try { localStorage.setItem(STORAGE_KEY_URL, val); } catch (e) {}
       await syncFromGoogleSheet(true);
     };
 
     window.copySheetUrl = () => {
-      const url = sheetWebAppUrl || document.getElementById('sheetUrlInput').value.trim();
-      if (!url) { showToast('尚未輸入試算表網址'); return; }
-      copyTextToClipboard(url, '已複製試算表連線網址，可直接傳給家人！');
+      const val = (document.getElementById('sheetUrlInput').value || sheetWebAppUrl || '').trim();
+      if (!val) { showToast('尚未輸入試算表連線網址'); return; }
+      copyTextToClipboard(val, '已複製試算表連線網址，可貼給家人使用！');
     };
 
     window.disconnectGoogleSheet = () => {
@@ -2043,60 +2106,215 @@
       document.getElementById('sheetUrlInput').value = '';
       try { localStorage.removeItem(STORAGE_KEY_URL); } catch (e) {}
       setSyncStatus('local');
-      showToast('已切換為本機模式');
+      showToast('已切換回本機模式');
     };
 
     window.copyAppsScriptCode = () => {
-      copyTextToClipboard(APPS_SCRIPT_CODE, '已複製最新 Google Apps Script 程式碼！');
+      copyTextToClipboard(APPS_SCRIPT_CODE, '已複製最新 Apps Script 程式碼！');
     };
 
-    // ==================== 8. FORM & TRANSACTION LOGIC ====================
+    // ==================== 8. FORM, INFINITE MONTH PICKER & TRANSACTION LOGIC ====================
+    const MONTH_PICKER_CONFIG = {
+      dash: { inputId: 'dashMonthSelect', labelId: 'dashMonthLabel', title: '選擇檢視月份', allowAll: false, allowNoEnd: false },
+      records: { inputId: 'recordsPeriodSelect', labelId: 'recordsPeriodLabel', title: '選擇報表期間', allowAll: true, allowNoEnd: false },
+      recStart: { inputId: 'recStartMonth', labelId: 'recStartMonthLabel', title: '選擇扣款開始月份', allowAll: false, allowNoEnd: false },
+      recEnd: { inputId: 'recEndMonth', labelId: 'recEndMonthLabel', title: '選擇扣款結束月份', allowAll: false, allowNoEnd: true }
+    };
+
+    function setPickerValue(targetKey, val, triggerRender = true) {
+      const cfg = MONTH_PICKER_CONFIG[targetKey];
+      if (!cfg) return;
+      const inp = document.getElementById(cfg.inputId);
+      const lbl = document.getElementById(cfg.labelId);
+      if (inp) inp.value = val;
+      if (lbl) lbl.textContent = formatPeriodDisplay(val);
+      updateMonthStepButtons();
+
+      if (triggerRender) {
+        if (targetKey === 'dash') {
+          renderDashboard();
+          renderDiningBudgetStatus();
+        } else if (targetKey === 'records') {
+          renderRecordsAndReports();
+        }
+      }
+    }
+
+    function buildYearBlockHtml(year, selectedVal, allowYearOption) {
+      const startM = (year === BASE_START_YEAR && !allTransactions.some((t) => (t.date || '').startsWith(`${BASE_START_YEAR}-`) && Number((t.date || '').slice(5, 7)) < 12)) ? 12 : 1;
+      const yearSelected = allowYearOption && selectedVal === String(year);
+      let html = `
+        <div class="month-picker-year-block" data-year="${year}">
+          <div class="sticky top-0 z-10 bg-white/95 backdrop-blur-xs py-2 flex items-center justify-between border-b border-slate-100">
+            <span class="text-xs font-extrabold text-slate-500 tracking-wide">${year} 年</span>
+            ${allowYearOption ? `
+              <button type="button" onclick="selectMonthPickerValue('${year}')"
+                class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors ${yearSelected ? 'bg-tealdeep-700 text-white' : 'bg-slate-100 hover:bg-tealdeep-50 text-slate-600 hover:text-tealdeep-700'}">
+                ${year} 全年
+              </button>
+            ` : ''}
+          </div>
+          <div class="divide-y divide-slate-100">
+      `;
+      for (let m = startM; m <= 12; m++) {
+        const ym = `${year}-${String(m).padStart(2, '0')}`;
+        const isSel = selectedVal === ym;
+        const isCur = ym === getCurrentMonthStr();
+        html += `
+          <button type="button" data-ym="${ym}" onclick="selectMonthPickerValue('${ym}')"
+            class="w-full py-3 px-2 flex items-center justify-between rounded-xl transition-colors ${isSel ? 'bg-tealdeep-50/80 text-tealdeep-800' : 'hover:bg-slate-50 text-slate-800'}">
+            <span class="text-sm ${isSel ? 'font-bold' : 'font-medium'} tabular-nums flex items-center gap-2">
+              <span>${year} / ${String(m).padStart(2, '0')} 月</span>
+              ${isCur ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-tealdeep-100 text-tealdeep-700">本月</span>' : ''}
+            </span>
+            <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center ${isSel ? 'border-tealdeep-700' : 'border-slate-300'}">
+              ${isSel ? '<span class="w-2 h-2 rounded-full bg-tealdeep-700"></span>' : ''}
+            </span>
+          </button>
+        `;
+      }
+      html += '</div></div>';
+      return html;
+    }
+
+    window.openMonthPicker = (targetKey) => {
+      const cfg = MONTH_PICKER_CONFIG[targetKey];
+      if (!cfg) return;
+      activeMonthPickerTarget = targetKey;
+      const selectedVal = document.getElementById(cfg.inputId).value;
+      document.getElementById('monthPickerTitle').textContent = cfg.title;
+
+      // 決定初始起始與結束年份（預設先載入 6 年，往下滑會自動無限追加）
+      const curYear = Number(getCurrentMonthStr().slice(0, 4)) || BASE_START_YEAR;
+      const selYearMatch = String(selectedVal).match(/^(\d{4})/);
+      const selYear = selYearMatch ? Number(selYearMatch[1]) : curYear;
+      let earliestYear = Math.min(BASE_START_YEAR, curYear, selYear);
+      allTransactions.forEach((t) => {
+        const y = Number(String(t.date || '').slice(0, 4));
+        if (y >= 2000 && y < earliestYear) earliestYear = y;
+      });
+      monthPickerLoadedMinYear = earliestYear;
+      monthPickerLoadedMaxYear = Math.max(curYear + 5, selYear + 3, 2031);
+
+      // 頂部特殊選項（全部期間 / 無期限 / 載入更早年份）
+      const topEl = document.getElementById('monthPickerTopOptions');
+      let topHtml = '';
+      if (cfg.allowAll) {
+        const isAll = selectedVal === 'ALL';
+        topHtml += `
+          <button type="button" onclick="selectMonthPickerValue('ALL')"
+            class="w-full py-2.5 px-3 rounded-xl flex items-center justify-between text-xs font-bold border transition-colors ${isAll ? 'bg-tealdeep-50 border-tealdeep-600 text-tealdeep-800' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'}">
+            <span>全部期間（不限年份）</span>
+            <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center ${isAll ? 'border-tealdeep-700' : 'border-slate-300'}">${isAll ? '<span class="w-2 h-2 rounded-full bg-tealdeep-700"></span>' : ''}</span>
+          </button>
+        `;
+      }
+      if (cfg.allowNoEnd) {
+        const isNone = !selectedVal;
+        topHtml += `
+          <button type="button" onclick="selectMonthPickerValue('')"
+            class="w-full py-2.5 px-3 rounded-xl flex items-center justify-between text-xs font-bold border transition-colors ${isNone ? 'bg-tealdeep-50 border-tealdeep-600 text-tealdeep-800' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'}">
+            <span>無期限（持續扣款）</span>
+            <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center ${isNone ? 'border-tealdeep-700' : 'border-slate-300'}">${isNone ? '<span class="w-2 h-2 rounded-full bg-tealdeep-700"></span>' : ''}</span>
+          </button>
+        `;
+      }
+      topHtml += `
+        <button type="button" onclick="prependEarlierYearsToPicker()"
+          class="w-full py-1.5 text-[11px] font-semibold text-slate-400 hover:text-tealdeep-700 transition-colors">
+          ↑ 載入更早年份（${monthPickerLoadedMinYear - 1} 年以前）
+        </button>
+      `;
+      topEl.innerHTML = topHtml;
+
+      const listEl = document.getElementById('monthPickerScrollList');
+      let listHtml = '';
+      for (let y = monthPickerLoadedMinYear; y <= monthPickerLoadedMaxYear; y++) {
+        listHtml += buildYearBlockHtml(y, selectedVal, cfg.allowAll);
+      }
+      listHtml += '<div id="monthPickerLoadHint" class="py-3 text-center text-[11px] text-slate-400">往下滑動繼續載入更多未來月份...</div>';
+      listEl.innerHTML = listHtml;
+
+      openModal('monthPickerModal');
+      requestAnimationFrame(() => {
+        const activeBtn = listEl.querySelector(`[data-ym="${selectedVal}"]`) || listEl.querySelector(`[data-year="${selYear}"]`);
+        if (activeBtn) activeBtn.scrollIntoView({ block: 'center' });
+      });
+    };
+
+    window.prependEarlierYearsToPicker = () => {
+      if (!activeMonthPickerTarget) return;
+      const cfg = MONTH_PICKER_CONFIG[activeMonthPickerTarget];
+      const selectedVal = document.getElementById(cfg.inputId).value;
+      const listEl = document.getElementById('monthPickerScrollList');
+      const prevHeight = listEl.scrollHeight;
+      const newMin = monthPickerLoadedMinYear - 2;
+      let prependHtml = '';
+      for (let y = newMin; y < monthPickerLoadedMinYear; y++) {
+        prependHtml += buildYearBlockHtml(y, selectedVal, cfg.allowAll);
+      }
+      monthPickerLoadedMinYear = newMin;
+      listEl.insertAdjacentHTML('afterbegin', prependHtml);
+      listEl.scrollTop += (listEl.scrollHeight - prevHeight);
+      const earlierBtn = document.querySelector('#monthPickerTopOptions button:last-child');
+      if (earlierBtn) earlierBtn.textContent = `↑ 載入更早年份（${monthPickerLoadedMinYear - 1} 年以前）`;
+    };
+
+    window.handleMonthPickerScroll = () => {
+      if (!activeMonthPickerTarget) return;
+      const listEl = document.getElementById('monthPickerScrollList');
+      if (!listEl) return;
+      // 滑動接近底部時自動追加未來 3 年（36 個月），達成無限延續選擇
+      if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 180) {
+        const cfg = MONTH_PICKER_CONFIG[activeMonthPickerTarget];
+        const selectedVal = document.getElementById(cfg.inputId).value;
+        const hint = document.getElementById('monthPickerLoadHint');
+        let appendHtml = '';
+        for (let y = monthPickerLoadedMaxYear + 1; y <= monthPickerLoadedMaxYear + 3; y++) {
+          appendHtml += buildYearBlockHtml(y, selectedVal, cfg.allowAll);
+        }
+        monthPickerLoadedMaxYear += 3;
+        if (hint) {
+          hint.insertAdjacentHTML('beforebegin', appendHtml);
+        } else {
+          listEl.insertAdjacentHTML('beforeend', appendHtml);
+        }
+      }
+    };
+
+    window.selectMonthPickerValue = (val) => {
+      if (!activeMonthPickerTarget) return;
+      setPickerValue(activeMonthPickerTarget, val, true);
+      closeModal('monthPickerModal');
+    };
+
+    window.jumpMonthPickerToCurrent = () => {
+      if (!activeMonthPickerTarget) return;
+      setPickerValue(activeMonthPickerTarget, getCurrentMonthStr(), true);
+      closeModal('monthPickerModal');
+    };
+
     function populateMonthSelects(preserveSelection = false) {
-      const availableMonths = getAvailableMonths();
-      const buildGroupedOptions = (includeSpecial = false, includeNoEnd = false) => {
-        let html = '';
-        if (includeSpecial) {
-          html += `<optgroup label="綜合期間"><option value="ALL">全部期間</option><option value="2026">2026 全年</option><option value="2027">2027 全年</option><option value="2028">2028 全年</option></optgroup>`;
-        }
-        if (includeNoEnd) {
-          html += `<option value="">無期限（持續扣款）</option>`;
-        }
-        const byYear = {};
-        availableMonths.forEach((ym) => {
-          const yr = ym.slice(0, 4);
-          if (!byYear[yr]) byYear[yr] = [];
-          byYear[yr].push(ym);
-        });
-        Object.keys(byYear).sort().forEach((yr) => {
-          html += `<optgroup label="${yr} 年">`;
-          byYear[yr].forEach((ym) => {
-            html += `<option value="${ym}">${ym.replace('-', ' / ')} 月</option>`;
-          });
-          html += `</optgroup>`;
-        });
-        return html;
-      };
-
       const defMonth = getDefaultMonth();
-      const dashSel = document.getElementById('dashMonthSelect');
-      const prevDash = preserveSelection ? dashSel.value : '';
-      dashSel.innerHTML = buildGroupedOptions(false, false);
-      dashSel.value = (prevDash && availableMonths.includes(prevDash)) ? prevDash : defMonth;
+      if (!preserveSelection || !document.getElementById('dashMonthSelect').value) {
+        setPickerValue('dash', defMonth, false);
+      } else {
+        setPickerValue('dash', document.getElementById('dashMonthSelect').value, false);
+      }
 
-      const recSel = document.getElementById('recordsPeriodSelect');
-      const prevRec = preserveSelection ? recSel.value : '';
-      recSel.innerHTML = buildGroupedOptions(true, false);
-      recSel.value = prevRec || defMonth;
+      if (!preserveSelection || !document.getElementById('recordsPeriodSelect').value) {
+        setPickerValue('records', defMonth, false);
+      } else {
+        setPickerValue('records', document.getElementById('recordsPeriodSelect').value, false);
+      }
 
-      const startSel = document.getElementById('recStartMonth');
-      const prevStart = preserveSelection ? startSel.value : '';
-      startSel.innerHTML = buildGroupedOptions(false, false);
-      startSel.value = (prevStart && availableMonths.includes(prevStart)) ? prevStart : defMonth;
+      if (!preserveSelection || !document.getElementById('recStartMonth').value) {
+        setPickerValue('recStart', defMonth, false);
+      } else {
+        setPickerValue('recStart', document.getElementById('recStartMonth').value, false);
+      }
 
-      const endSel = document.getElementById('recEndMonth');
-      const prevEnd = preserveSelection ? endSel.value : '';
-      endSel.innerHTML = buildGroupedOptions(false, true);
-      endSel.value = prevEnd;
+      setPickerValue('recEnd', preserveSelection ? document.getElementById('recEndMonth').value : '', false);
 
       const daySel = document.getElementById('recDay');
       if (!daySel.options.length) {
@@ -2108,38 +2326,27 @@
     }
 
     function updateMonthStepButtons() {
-      const availableMonths = getAvailableMonths();
-      const dashVal = document.getElementById('dashMonthSelect').value;
-      const dIdx = availableMonths.indexOf(dashVal);
-      document.getElementById('dashPrevMonthBtn').disabled = dIdx <= 0;
-      document.getElementById('dashNextMonthBtn').disabled = dIdx >= availableMonths.length - 1;
+      document.getElementById('dashPrevMonthBtn').disabled = false;
+      document.getElementById('dashNextMonthBtn').disabled = false;
 
       const recVal = document.getElementById('recordsPeriodSelect').value;
-      const rIdx = availableMonths.indexOf(recVal);
-      document.getElementById('recPrevMonthBtn').disabled = rIdx <= 0;
-      document.getElementById('recNextMonthBtn').disabled = rIdx === -1 || rIdx >= availableMonths.length - 1;
+      const isAll = recVal === 'ALL';
+      document.getElementById('recPrevMonthBtn').disabled = isAll;
+      document.getElementById('recNextMonthBtn').disabled = isAll;
     }
 
     window.stepDashMonth = (delta) => {
-      const availableMonths = getAvailableMonths();
-      const sel = document.getElementById('dashMonthSelect');
-      const idx = availableMonths.indexOf(sel.value) + delta;
-      if (idx >= 0 && idx < availableMonths.length) {
-        sel.value = availableMonths[idx];
-        updateMonthStepButtons();
-        renderDashboard();
-        renderDiningBudgetStatus();
-      }
+      const cur = document.getElementById('dashMonthSelect').value || getDefaultMonth();
+      setPickerValue('dash', addMonths(cur, delta), true);
     };
 
     window.stepRecordsPeriod = (delta) => {
-      const availableMonths = getAvailableMonths();
-      const sel = document.getElementById('recordsPeriodSelect');
-      const idx = availableMonths.indexOf(sel.value) + delta;
-      if (idx >= 0 && idx < availableMonths.length) {
-        sel.value = availableMonths[idx];
-        updateMonthStepButtons();
-        renderRecordsAndReports();
+      const cur = document.getElementById('recordsPeriodSelect').value || getDefaultMonth();
+      if (cur === 'ALL') return;
+      if (/^\d{4}$/.test(cur)) {
+        setPickerValue('records', String(Number(cur) + delta), true);
+      } else {
+        setPickerValue('records', addMonths(cur, delta), true);
       }
     };
 
@@ -2609,8 +2816,8 @@
         }
         if (accounts[existing.accountId]) document.getElementById('recAccount').value = existing.accountId;
         if (existing.toAccountId && accounts[existing.toAccountId]) document.getElementById('recToAccount').value = existing.toAccountId;
-        document.getElementById('recStartMonth').value = existing.startMonth || getDefaultMonth();
-        document.getElementById('recEndMonth').value = existing.endMonth || '';
+        setPickerValue('recStart', existing.startMonth || getDefaultMonth(), false);
+        setPickerValue('recEnd', existing.endMonth || '', false);
         document.getElementById('recNote').value = existing.note || '';
         document.getElementById('recNotifyEnabled').checked = existing.notifyEnabled !== false;
         document.getElementById('recNotifyDays').value = String(existing.notifyDaysBefore ?? 3);
@@ -2623,8 +2830,8 @@
         document.getElementById('recCurrency').value = 'EUR';
         document.getElementById('recAmount').value = '';
         document.getElementById('recNote').value = '';
-        document.getElementById('recStartMonth').value = getDefaultMonth();
-        document.getElementById('recEndMonth').value = '';
+        setPickerValue('recStart', getDefaultMonth(), false);
+        setPickerValue('recEnd', '', false);
         document.getElementById('recNotifyEnabled').checked = true;
         document.getElementById('recNotifyDays').value = '3';
         document.getElementById('recCustomMsg').value = '';
@@ -2753,42 +2960,45 @@
 
       for (const rule of recurringRules) {
         if (!rule.active) continue;
-        for (const ym of MONTHS_2026_2028) {
-          if (ym < rule.startMonth) continue;
-          if (rule.endMonth && ym > rule.endMonth) continue;
-          if (ym > curYm) break;
+        const startYm = /^\d{4}-\d{2}$/.test(rule.startMonth) ? rule.startMonth : curYm;
+        const limitYm = (rule.endMonth && rule.endMonth < curYm) ? rule.endMonth : curYm;
 
+        let ym = startYm;
+        let guard = 0;
+        while (ym <= limitYm && guard < 600) {
+          guard++;
           const dueDate = `${ym}-${String(rule.day).padStart(2, '0')}`;
-          if (dueDate > today) continue;
+          if (dueDate > today) break;
 
           const txId = `${rule.id}_${ym}`;
-          if (allTransactions.some((t) => t.id === txId)) continue;
+          if (!allTransactions.some((t) => t.id === txId)) {
+            const r = getEffectiveRate();
+            if (!(rule.currency === 'TWD' && !(r > 0))) {
+              const newTx = {
+                id: txId, date: dueDate, type: rule.type,
+                category: rule.category, subItem: rule.subItem,
+                amount: rule.amount, currency: rule.currency,
+                amountEur: Number(toEur(rule.amount, rule.currency, r).toFixed(4)),
+                exchangeRateUsed: r,
+                accountId: rule.accountId, toAccountId: rule.toAccountId || null,
+                note: `[固定] ${rule.note || rule.subItem || rule.category}`,
+                createdAt: Date.now()
+              };
 
-          const r = getEffectiveRate();
-          if (rule.currency === 'TWD' && !(r > 0)) continue;
+              applyTxToAccountBalances(newTx, 1);
+              allTransactions.unshift(newTx);
+              addedCount++;
 
-          const newTx = {
-            id: txId, date: dueDate, type: rule.type,
-            category: rule.category, subItem: rule.subItem,
-            amount: rule.amount, currency: rule.currency,
-            amountEur: Number(toEur(rule.amount, rule.currency, r).toFixed(4)),
-            exchangeRateUsed: r,
-            accountId: rule.accountId, toAccountId: rule.toAccountId || null,
-            note: `[固定] ${rule.note || rule.subItem || rule.category}`,
-            createdAt: Date.now()
-          };
-
-          applyTxToAccountBalances(newTx, 1);
-          allTransactions.unshift(newTx);
-          addedCount++;
-
-          if (sheetWebAppUrl) {
-            try {
-              await postToGoogleSheet({
-                action: 'add_tx', tx: newTx, accounts, exchangeRate, rateMeta, diningBudget, recurringRules, expenseCategories, incomeCategories
-              });
-            } catch (e) {}
+              if (sheetWebAppUrl) {
+                try {
+                  await postToGoogleSheet({
+                    action: 'add_tx', tx: newTx, accounts, exchangeRate, rateMeta, diningBudget, recurringRules, expenseCategories, incomeCategories
+                  });
+                } catch (e) {}
+              }
+            }
           }
+          ym = addMonths(ym, 1);
         }
       }
 
@@ -2829,9 +3039,7 @@
 
       recurringRules.forEach((rule) => {
         if (!rule.active || !rule.notifyEnabled) return;
-        const candidateMonths = [curYm];
-        const nextIdx = MONTHS_2026_2028.indexOf(curYm) + 1;
-        if (nextIdx > 0 && nextIdx < MONTHS_2026_2028.length) candidateMonths.push(MONTHS_2026_2028[nextIdx]);
+        const candidateMonths = [curYm, addMonths(curYm, 1)];
 
         candidateMonths.forEach((ym) => {
           if (ym < rule.startMonth) return;
@@ -3146,7 +3354,7 @@
       const sortedExpCats = renderBars(expTxs, totalExp, 'categoryBarsContainer', true, '', '此期間尚無支出紀錄');
       renderBars(incTxs, totalInc, 'incomeBarsContainer', false, 'bg-emerald-500', '此期間尚無收入紀錄');
 
-      const periodLabel = period === 'ALL' ? '全部期間 (2026/12 ~ 2028/12)'
+      const periodLabel = period === 'ALL' ? '全部期間'
         : period.length === 4 ? `${period} 全年` : `${period.replace('-', ' / ')} 月（截至目前累計）`;
       document.getElementById('expensePieSubtitle').textContent = `${periodLabel} 各主類別支出佔比`;
       document.getElementById('expensePieTotalBadge').textContent = `累計支出 ${formatPrimary(totalExp)}`;
@@ -3283,13 +3491,30 @@
       try {
         let months = [];
         if (period === 'ALL') {
-          months = MONTHS_2026_2028;
+          const ymSet = new Set();
+          allTransactions.forEach((t) => {
+            const ym = String(t.date || '').slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(ym)) ymSet.add(ym);
+          });
+          const sortedYms = Array.from(ymSet).sort();
+          if (sortedYms.length > 0) {
+            const minYm = sortedYms[0];
+            const maxYm = sortedYms[sortedYms.length - 1] > getCurrentMonthStr() ? sortedYms[sortedYms.length - 1] : getCurrentMonthStr();
+            let cur = minYm;
+            let guard = 0;
+            while (cur <= maxYm && guard < 36) {
+              months.push(cur);
+              cur = addMonths(cur, 1);
+              guard++;
+            }
+          } else {
+            const cur = getCurrentMonthStr();
+            for (let i = 0; i < 6; i++) months.push(addMonths(cur, i));
+          }
         } else if (period.length === 4) {
-          months = MONTHS_2026_2028.filter((m) => m.startsWith(period));
+          for (let m = 1; m <= 12; m++) months.push(`${period}-${String(m).padStart(2, '0')}`);
         } else {
-          const idx = Math.max(0, MONTHS_2026_2028.indexOf(period));
-          const start = Math.max(0, Math.min(idx - 2, MONTHS_2026_2028.length - 6));
-          months = MONTHS_2026_2028.slice(start, start + 6);
+          for (let i = -2; i <= 3; i++) months.push(addMonths(period, i));
         }
         document.getElementById('trendChartSubtitle').textContent = `${months[0]} ~ ${months[months.length - 1]} 各月收入與支出 (${displayCurrency})`;
 
@@ -3448,12 +3673,6 @@
       setTxType('expense');
       setCatManageTab('expense');
       switchTab('dashboard');
-
-      document.getElementById('dashMonthSelect').addEventListener('change', () => {
-        updateMonthStepButtons();
-        renderDashboard();
-        renderDiningBudgetStatus();
-      });
 
       document.getElementById('confirmOkBtn').addEventListener('click', async () => {
         closeModal('confirmModal');
